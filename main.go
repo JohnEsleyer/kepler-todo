@@ -12,6 +12,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed assets/icon.png
+var appIcon []byte
+
 func main() {
 	todoService, err := services.NewTodoService()
 	if err != nil {
@@ -22,6 +25,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        "kepler-todo",
 		Description: "Kepler Todo - Simple, Colorful Multi-Project Tasks",
+		Icon:        appIcon,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},

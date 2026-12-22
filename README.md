@@ -25,6 +25,23 @@ cd kepler-todo
 task install        # or: cd frontend && npm install
 ```
 
+## Install (Linux desktop)
+
+```bash
+./install.sh              # build + install for the current user (~/.local)
+./install.sh --system     # build + install system-wide (/usr/local, uses sudo)
+./install.sh --no-build   # install the existing bin/kepler-todo
+./install.sh --uninstall  # remove app, launcher entry, and icons (keeps task data)
+```
+
+The installer builds the frontend and Go binary, then installs:
+
+- the binary to `<prefix>/bin/kepler-todo`
+- the app icon (16–512 px PNGs) to `<prefix>/share/icons/hicolor/<size>x<size>/apps/kepler-todo.png`
+- a launcher entry to `<prefix>/share/applications/kepler-todo.desktop`
+
+`./install.sh --prefix DIR` installs to a custom prefix, and `--uninstall --purge` also deletes the local task database. The icon source lives in `assets/icon.png`; regenerate all sizes with `python3 scripts/generate_icons.py` (requires Pillow).
+
 ## Development
 
 ```bash
@@ -76,6 +93,11 @@ Full schema and protocol notes are in [`_dev/docs/architecture-spec.md`](_dev/do
 ```text
 kepler-todo/
 ├── main.go                  # Wails v3 app entry point
+├── install.sh               # Linux desktop installer / uninstaller
+├── assets/
+│   ├── icon.png             # 1024px app icon (embedded in the binary)
+│   └── icons/               # Desktop icon sizes (16–512px)
+├── scripts/generate_icons.py
 ├── services/
 │   ├── todoservice.go       # SQLite schema, CRUD, snapshots, atomic replacement
 │   ├── localsync.go         # UDP discovery + HTTP LAN transfer
