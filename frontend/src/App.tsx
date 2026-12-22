@@ -31,6 +31,7 @@ import { DeviceTransferModal } from './components/modals/DeviceTransferModal';
 import { IncomingTransferModal } from './components/modals/IncomingTransferModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { EmojiPicker } from './components/ui/EmojiPicker';
+import { Dropdown } from './components/ui/Dropdown';
 import { ConfirmProvider, useConfirm } from './components/ui/ConfirmDialog';
 import { LocalSyncAPI, TodoAPI } from './services/bridge';
 import {
@@ -533,14 +534,6 @@ const TodoApp: React.FC = () => {
     setQuickAddDue('');
   }, []);
 
-  const handleClearFilters = useCallback(() => {
-    setActiveView('projects');
-    setSearch('');
-    setGroupBy('status');
-    setSelectedTaskId(null);
-    setCalendar(null);
-  }, []);
-
   const toggleGroup = useCallback((key: string) => {
     setCollapsedGroups((cur) => ({ ...cur, [key]: !cur[key] }));
   }, []);
@@ -879,7 +872,6 @@ const TodoApp: React.FC = () => {
         onCreateProject={() => setProjectModal({ open: true, project: null })}
         onEditProject={(p) => setProjectModal({ open: true, project: p })}
         onPickProjectEmoji={pickProjectEmoji}
-        onClearFilters={handleClearFilters}
       />
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -940,18 +932,22 @@ const TodoApp: React.FC = () => {
 
             {/* Group by */}
             {listBoardVisible && viewMode === 'list' && (
-              <select
-                value={groupBy}
-                onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-                title="Group tasks by"
-                className="hidden rounded-lg border border-slate-800 bg-[#0b0f19] px-2 py-1 text-[11px] text-slate-300 outline-none transition hover:border-slate-700 focus:border-indigo-500 lg:block"
-              >
-                <option value="status">Group: Status</option>
-                <option value="priority">Group: Priority</option>
-                <option value="project">Group: Project</option>
-                <option value="due">Group: Due Date</option>
-                <option value="none">Group: None</option>
-              </select>
+              <div className="hidden w-[128px] lg:block">
+                <Dropdown
+                  value={groupBy}
+                  onChange={(next) => setGroupBy(next as GroupBy)}
+                  title="Group tasks by"
+                  ariaLabel="Group tasks by"
+                  className="bg-[#0b0f19] py-1 text-[11px] text-slate-300"
+                  options={[
+                    { value: 'status', label: 'Group: Status' },
+                    { value: 'priority', label: 'Group: Priority' },
+                    { value: 'project', label: 'Group: Project' },
+                    { value: 'due', label: 'Group: Due Date' },
+                    { value: 'none', label: 'Group: None' },
+                  ]}
+                />
+              </div>
             )}
 
             {/* List / Board toggle */}

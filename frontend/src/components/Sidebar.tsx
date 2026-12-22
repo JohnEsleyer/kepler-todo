@@ -8,7 +8,6 @@ import {
   Layers,
   Pin,
   Plus,
-  RotateCcw,
   Settings,
   Star,
   Sun,
@@ -27,7 +26,6 @@ interface SidebarProps {
   onCreateProject: () => void;
   onEditProject: (project: Project) => void;
   onPickProjectEmoji: (project: Project, rect: DOMRect) => void;
-  onClearFilters: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -41,7 +39,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCreateProject,
   onEditProject,
   onPickProjectEmoji,
-  onClearFilters,
 }) => {
   if (!isOpen) return null;
 
@@ -244,18 +241,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-t border-slate-800/70 bg-[#050811] px-3 text-[11px] text-slate-400">
+      <div className="flex h-11 shrink-0 items-center border-t border-slate-800/70 bg-[#050811] px-3 text-[11px] text-slate-400">
         <span className="font-mono">
           {totalDone}/{tasks.length} done
         </span>
-        <button
-          type="button"
-          onClick={onClearFilters}
-          className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-slate-400 transition hover:bg-slate-800 hover:text-white"
-        >
-          <RotateCcw size={11} />
-          <span>Reset</span>
-        </button>
       </div>
     </aside>
   );

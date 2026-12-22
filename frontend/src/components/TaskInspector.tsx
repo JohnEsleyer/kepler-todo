@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   CalendarDays,
   Copy,
+  Inbox,
   Plus,
   RotateCcw,
   Star,
@@ -11,6 +12,7 @@ import {
 import { Project, Task, TaskPriority, TaskStatus } from '../types/todo';
 import { COLOR_PRESETS, formatDueLabel, getColor, PRIORITY_META, STATUS_META } from '../theme/colors';
 import { TaskCheckbox } from './ui/TaskCheckbox';
+import { Dropdown } from './ui/Dropdown';
 
 interface TaskInspectorProps {
   task: Task | null;
@@ -106,38 +108,58 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
         {/* Core fields */}
         <div className="grid grid-cols-[90px_1fr] items-center gap-2.5 rounded-xl border border-slate-800/80 bg-[#0b0f19]/60 p-3 text-xs">
           <span className="font-semibold text-slate-500">Project</span>
-          <select
+          <Dropdown
             value={task.projectId || ''}
-            onChange={(e) => onUpdate({ projectId: e.target.value || null })}
-            className="rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
-          >
-            <option value="">Inbox</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>
-            ))}
-          </select>
+            onChange={(next) => onUpdate({ projectId: next || null })}
+            title="Project"
+            ariaLabel="Project"
+            options={[
+              {
+                value: '',
+                label: 'Inbox',
+                icon: <Inbox size={12} className="text-slate-400" />,
+              },
+              ...projects.map((p) => ({
+                value: p.id,
+                label: p.name,
+                icon: (
+                  <span className="font-emoji text-[13px] leading-none">{p.emoji}</span>
+                ),
+              })),
+            ]}
+          />
 
           <span className="font-semibold text-slate-500">Status</span>
-          <select
+          <Dropdown
             value={task.status}
-            onChange={(e) => onUpdate({ status: e.target.value as TaskStatus })}
-            className="rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
-          >
-            {STATUS_META.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
-            ))}
-          </select>
+            onChange={(next) => onUpdate({ status: next as TaskStatus })}
+            title="Status"
+            ariaLabel="Status"
+            options={STATUS_META.map((s) => {
+              const c = getColor(s.color);
+              return {
+                value: s.id,
+                label: s.label,
+                icon: <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.hex }} />,
+              };
+            })}
+          />
 
           <span className="font-semibold text-slate-500">Priority</span>
-          <select
+          <Dropdown
             value={task.priority}
-            onChange={(e) => onUpdate({ priority: e.target.value as TaskPriority })}
-            className="rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
-          >
-            {PRIORITY_META.map((p) => (
-              <option key={p.id} value={p.id}>{p.label}</option>
-            ))}
-          </select>
+            onChange={(next) => onUpdate({ priority: next as TaskPriority })}
+            title="Priority"
+            ariaLabel="Priority"
+            options={PRIORITY_META.map((p) => {
+              const c = getColor(p.color);
+              return {
+                value: p.id,
+                label: p.label,
+                icon: <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: c.hex }} />,
+              };
+            })}
+          />
 
           <span className="font-semibold text-slate-500">Due Date</span>
           <button
