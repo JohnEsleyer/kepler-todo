@@ -1,0 +1,41 @@
+version: '3'
+
+# Development configuration for `wails3 dev`.
+# Wails exports WAILS_VITE_PORT and FRONTEND_DEVSERVER_URL before starting
+# these processes, so the Go app automatically loads the Vite dev server.
+info:
+  companyName: "Kepler"
+  productName: "Kepler Todo"
+  productIdentifier: "app.kepler.todo"
+  description: "Kepler Todo - Simple, Colorful Multi-Project Tasks"
+  copyright: "(c) 2026, Kepler"
+  version: "1.0.0"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 350
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - bin
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - name: frontend
+      cmd: npm run dev
+      dir: frontend
+      type: background
+      exit_policy: ignore
+    - name: app
+      cmd: go run .
+      type: primary
+      exit_policy: shutdown

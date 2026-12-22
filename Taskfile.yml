@@ -1,0 +1,32 @@
+version: '3'
+
+vars:
+  APP_NAME: "kepler-todo"
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9255}}'
+
+tasks:
+  install:
+    summary: Installs frontend dependencies
+    cmds:
+      - cd frontend && npm install
+
+  dev:
+    summary: Runs Kepler Todo in development mode (hot reload)
+    deps:
+      - install
+    cmds:
+      - wails3 dev -port {{.VITE_PORT}}
+
+  build:
+    summary: Builds frontend and desktop binary
+    deps:
+      - install
+    cmds:
+      - cd frontend && npm run build
+      - mkdir -p bin
+      - go build -o bin/{{.APP_NAME}} .
+
+  test:
+    summary: Runs backend tests (CRUD + LAN transfer protocol)
+    cmds:
+      - go test ./... -count=1

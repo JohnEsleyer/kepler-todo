@@ -1,0 +1,312 @@
+import React, { useState } from 'react';
+import {
+  CalendarDays,
+  Copy,
+  Plus,
+  RotateCcw,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Project, Task, TaskPriority, TaskStatus } from '../types/todo';
+import { COLOR_PRESETS, formatDueLabel, getColor, PRIORITY_META, STATUS_META } from '../theme/colors';
+import { TaskCheckbox } from './ui/TaskCheckbox';
+
+interface TaskInspectorProps {
+  task: Task | null;
+  projects: Project[];
+  onClose: () => void;
+  onUpdate: (patch: Partial<Task>) => void;
+  onPickEmoji: (rect: DOMRect) => void;
+  onOpenCalendar: () => void;
+  onAddSubtask: (title: string) => void;
+  onToggleSubtask: (subtaskId: string, done: boolean) => void;
+  onDeleteSubtask: (subtaskId: string) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}
+
+export const TaskInspector: React.FC<TaskInspectorProps> = ({
+  task,
+  projects,
+  onClose,
+  onUpdate,
+  onPickEmoji,
+  onOpenCalendar,
+  onAddSubtask,
+  onToggleSubtask,
+  onDeleteSubtask,
+  onDuplicate,
+  onDelete,
+}) => {
+  const [newSubtask, setNewSubtask] = useState('');
+  const [newTag, setNewTag] = useState('');
+
+  if (!task) return null;
+
+  const proj = projects.find((p) => p.id === task.projectId);
+  const col = getColor(task.color || proj?.color || 'indigo');
+  const due = formatDueLabel(task.dueDate);
+  const stDone = task.subtasks.filter((s) => s.done).length;
+  const stPct = task.subtasks.length ? Math.round((stDone / task.subtasks.length) * 100) : 0;
+
+  const submitSubtask = () => {
+    const clean = newSubtask.trim();
+    if (!clean) return;
+    onAddSubtask(clean);
+    setNewSubtask('');
+  };
+
+  return (
+    <aside className="animate-slide-right flex h-full w-full max-w-[380px] shrink-0 flex-col border-l border-slate-800 bg-[#070b14] max-lg:fixed max-lg:bottom-0 max-lg:right-0 max-lg:top-11 max-lg:z-30 max-lg:shadow-2xl max-lg:shadow-black/85">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-800 bg-[#060913] px-4">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
+          <span>Task Details</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onUpdate({ starred: !task.starred })}
+            className={`rounded-lg p-1.5 transition hover:bg-slate-800 ${task.starred ? 'text-amber-400' : 'text-slate-400'}`}
+            title="Star task"
+          >
+            <Star size={14} fill={task.starred ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            title="Close details"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+        {/* Title + optional emoji */}
+        <div className="flex items-start gap-2.5">
+          <button
+            type="button"
+            onClick={(e) => onPickEmoji(e.currentTarget.getBoundingClientRect())}
+            className="font-emoji flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-800 bg-[#0b0f19] text-lg transition hover:border-indigo-500/60"
+            title="Set optional task emoji"
+          >
+            {task.emoji || <Plus size={14} className="text-slate-500" />}
+          </button>
+          <textarea
+            rows={2}
+            value={task.title}
+            onChange={(e) => onUpdate({ title: e.target.value })}
+            className="flex-1 resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-bold leading-snug text-white outline-none transition hover:bg-[#0b0f19] focus:border-slate-700 focus:bg-[#0b0f19]"
+          />
+        </div>
+
+        {/* Core fields */}
+        <div className="grid grid-cols-[90px_1fr] items-center gap-2.5 rounded-xl border border-slate-800/80 bg-[#0b0f19]/60 p-3 text-xs">
+          <span className="font-semibold text-slate-500">Project</span>
+          <select
+            value={task.projectId || ''}
+            onChange={(e) => onUpdate({ projectId: e.target.value || null })}
+            className="rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
+          >
+            <option value="">Inbox</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.emoji} {p.name}</option>
+            ))}
+          </select>
+
+          <span className="font-semibold text-slate-500">Status</span>
+          <select
+            value={task.status}
+            onChange={(e) => onUpdate({ status: e.target.value as TaskStatus })}
+            className="rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
+          >
+            {STATUS_META.map((s) => (
+              <option key={s.id} value={s.id}>{s.label}</option>
+            ))}
+          </select>
+
+          <span className="font-semibold text-slate-500">Priority</span>
+          <select
+            value={task.priority}
+            onChange={(e) => onUpdate({ priority: e.target.value as TaskPriority })}
+            className="rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-indigo-500"
+          >
+            {PRIORITY_META.map((p) => (
+              <option key={p.id} value={p.id}>{p.label}</option>
+            ))}
+          </select>
+
+          <span className="font-semibold text-slate-500">Due Date</span>
+          <button
+            type="button"
+            onClick={onOpenCalendar}
+            className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 transition hover:border-indigo-500/60"
+          >
+            <span className="flex items-center gap-1.5">
+              <CalendarDays size={12} className="text-indigo-400" />
+              {due ? `${due.text} (${task.dueDate})` : task.dueDate ? task.dueDate : 'Pick date...'}
+            </span>
+          </button>
+        </div>
+
+        {/* Color override */}
+        <div>
+          <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span>Color Override</span>
+            <span className="font-mono text-[10px] font-normal normal-case">
+              {task.color ? getColor(task.color).name : 'Project default'}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onUpdate({ color: '' })}
+              className={`flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-600 bg-[#0b0f19] text-slate-400 transition hover:scale-110 ${
+                !task.color ? 'ring-2 ring-white' : ''
+              }`}
+              title="Use project color"
+            >
+              <RotateCcw size={10} />
+            </button>
+            {COLOR_PRESETS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onUpdate({ color: c.id })}
+                className={`h-6 w-6 rounded-full transition hover:scale-110 ${
+                  task.color === c.id ? 'ring-2 ring-white ring-offset-2 ring-offset-[#070b14]' : ''
+                }`}
+                style={{ backgroundColor: c.hex }}
+                title={c.name}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Tags */}
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Tags</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {task.tags.map((tag) => (
+              <span
+                key={tag}
+                className="flex items-center gap-1 rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200"
+              >
+                #{tag}
+                <button
+                  type="button"
+                  onClick={() => onUpdate({ tags: task.tags.filter((x) => x !== tag) })}
+                  className="opacity-60 hover:opacity-100"
+                >
+                  <X size={10} />
+                </button>
+              </span>
+            ))}
+            <input
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const clean = newTag.trim().toLowerCase().replace(/^#/, '');
+                  if (clean && !task.tags.includes(clean)) onUpdate({ tags: [...task.tags, clean] });
+                  setNewTag('');
+                }
+              }}
+              placeholder="+ tag"
+              className="w-20 rounded-full border border-slate-800 bg-[#0b0f19] px-2.5 py-0.5 text-[11px] outline-none focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
+        {/* Subtasks */}
+        <div>
+          <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span>Subtasks</span>
+            <span className="font-mono">{stDone}/{task.subtasks.length}</span>
+          </div>
+          {task.subtasks.length > 0 && (
+            <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div className="h-full rounded-full transition-all duration-300" style={{ width: `${stPct}%`, backgroundColor: col.hex }} />
+            </div>
+          )}
+          <div className="space-y-1.5">
+            {task.subtasks.map((st) => (
+              <div
+                key={st.id}
+                className="flex items-center gap-2.5 rounded-xl border border-slate-800/80 bg-[#0b0f19] px-2.5 py-2 text-xs"
+              >
+                <TaskCheckbox
+                  size="sm"
+                  checked={st.done}
+                  color={st.done ? '#34d399' : col.hex}
+                  onChange={() => onToggleSubtask(st.id, !st.done)}
+                />
+                <span className={`flex-1 ${st.done ? 'text-slate-500 line-through' : 'text-slate-200'}`}>
+                  {st.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onDeleteSubtask(st.id)}
+                  className="text-slate-600 transition hover:text-rose-400"
+                  title="Delete subtask"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex gap-1.5">
+            <input
+              value={newSubtask}
+              onChange={(e) => setNewSubtask(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && submitSubtask()}
+              placeholder="Add subtask..."
+              className="flex-1 rounded-xl border border-slate-800 bg-[#0b0f19] px-3 py-1.5 text-xs outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              onClick={submitSubtask}
+              className="rounded-xl border border-slate-700 bg-slate-800 px-2.5 text-slate-200 transition hover:bg-slate-700"
+              title="Add subtask"
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div>
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Notes</p>
+          <textarea
+            rows={4}
+            value={task.notes}
+            onChange={(e) => onUpdate({ notes: e.target.value })}
+            placeholder="Write details, context, or links..."
+            className="w-full resize-y rounded-xl border border-slate-800 bg-[#0b0f19] p-3 text-xs leading-relaxed text-slate-300 outline-none focus:border-indigo-500"
+          />
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between border-t border-slate-800 bg-[#060913] px-4 py-3">
+        <button
+          type="button"
+          onClick={onDelete}
+          className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+        >
+          <Trash2 size={13} /> Delete
+        </button>
+        <button
+          type="button"
+          onClick={onDuplicate}
+          className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+        >
+          <Copy size={13} /> Duplicate
+        </button>
+      </div>
+    </aside>
+  );
+};

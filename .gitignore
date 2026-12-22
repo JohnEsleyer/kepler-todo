@@ -1,0 +1,15 @@
+# Dependencies
+frontend/node_modules
+
+# Build output
+frontend/dist/*
+!frontend/dist/.gitkeep
+frontend/bindings
+bin/
+
+# Wails dev artifacts
+.task/
+
+# OS / editor
+.DS_Store
+*.log

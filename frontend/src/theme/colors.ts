@@ -1,0 +1,68 @@
+import { TaskPriority, TaskStatus } from '../types/todo';
+
+export interface ColorPreset {
+  id: string;
+  name: string;
+  hex: string;
+  soft: string;
+  border: string;
+  glow: string;
+  text: string;
+}
+
+export const COLOR_PRESETS: ColorPreset[] = [
+  { id: 'indigo',    name: 'Indigo',    hex: '#6366f1', soft: 'rgba(99, 102, 241, 0.16)',  border: 'rgba(99, 102, 241, 0.42)',  glow: 'rgba(99, 102, 241, 0.22)',  text: '#c7d2fe' },
+  { id: 'celestial', name: 'Celestial', hex: '#38bdf8', soft: 'rgba(56, 189, 248, 0.15)',  border: 'rgba(56, 189, 248, 0.42)',  glow: 'rgba(56, 189, 248, 0.20)',  text: '#bae6fd' },
+  { id: 'quantum',   name: 'Quantum',   hex: '#a855f7', soft: 'rgba(168, 85, 247, 0.15)',  border: 'rgba(168, 85, 247, 0.42)',  glow: 'rgba(168, 85, 247, 0.22)',  text: '#e9d5ff' },
+  { id: 'emerald',   name: 'Aurora',    hex: '#34d399', soft: 'rgba(52, 211, 153, 0.14)',  border: 'rgba(52, 211, 153, 0.40)',  glow: 'rgba(52, 211, 153, 0.18)',  text: '#a7f3d0' },
+  { id: 'solar',     name: 'Solar',     hex: '#f59e0b', soft: 'rgba(245, 158, 11, 0.15)',  border: 'rgba(245, 158, 11, 0.42)',  glow: 'rgba(245, 158, 11, 0.20)',  text: '#fde68a' },
+  { id: 'nebula',    name: 'Nebula',    hex: '#ec4899', soft: 'rgba(236, 72, 153, 0.15)',  border: 'rgba(236, 72, 153, 0.42)',  glow: 'rgba(236, 72, 153, 0.20)',  text: '#fbcfe8' },
+  { id: 'crimson',   name: 'Crimson',   hex: '#f43f5e', soft: 'rgba(244, 63, 94, 0.15)',   border: 'rgba(244, 63, 94, 0.42)',   glow: 'rgba(244, 63, 94, 0.20)',   text: '#fecdd3' },
+  { id: 'teal',      name: 'Lagoon',    hex: '#2dd4bf', soft: 'rgba(45, 212, 191, 0.14)',  border: 'rgba(45, 212, 191, 0.40)',  glow: 'rgba(45, 212, 191, 0.18)',  text: '#99f6e4' },
+  { id: 'tangerine', name: 'Mars',      hex: '#fb923c', soft: 'rgba(251, 146, 60, 0.15)',  border: 'rgba(251, 146, 60, 0.42)',  glow: 'rgba(251, 146, 60, 0.20)',  text: '#fed7aa' },
+  { id: 'slate',     name: 'Asteroid',  hex: '#94a3b8', soft: 'rgba(148, 163, 184, 0.14)', border: 'rgba(148, 163, 184, 0.36)', glow: 'rgba(148, 163, 184, 0.14)', text: '#e2e8f0' },
+];
+
+export const getColor = (id?: string): ColorPreset =>
+  COLOR_PRESETS.find((c) => c.id === id) || COLOR_PRESETS[0];
+
+export const STATUS_META: Array<{ id: TaskStatus; label: string; color: string }> = [
+  { id: 'backlog',     label: 'Backlog',     color: 'slate' },
+  { id: 'todo',        label: 'To Do',       color: 'celestial' },
+  { id: 'in_progress', label: 'In Progress', color: 'indigo' },
+  { id: 'review',      label: 'Review',      color: 'quantum' },
+  { id: 'done',        label: 'Done',        color: 'emerald' },
+];
+
+export const getStatusMeta = (id: TaskStatus) =>
+  STATUS_META.find((s) => s.id === id) || STATUS_META[1];
+
+export const PRIORITY_META: Array<{ id: TaskPriority; label: string; color: string; rank: number }> = [
+  { id: 'urgent', label: 'Urgent', color: 'crimson',   rank: 0 },
+  { id: 'high',   label: 'High',   color: 'solar',     rank: 1 },
+  { id: 'medium', label: 'Medium', color: 'celestial', rank: 2 },
+  { id: 'low',    label: 'Low',    color: 'slate',     rank: 3 },
+];
+
+export const getPriorityMeta = (id: TaskPriority) =>
+  PRIORITY_META.find((p) => p.id === id) || PRIORITY_META[2];
+
+export function isoDateOffset(days = 0): string {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function formatDueLabel(iso: string): { text: string; tone: 'overdue' | 'today' | 'normal' } | null {
+  if (!iso) return null;
+  const today = isoDateOffset(0);
+  const tomorrow = isoDateOffset(1);
+  const yesterday = isoDateOffset(-1);
+  if (iso === today) return { text: 'Today', tone: 'today' };
+  if (iso === tomorrow) return { text: 'Tomorrow', tone: 'normal' };
+  if (iso === yesterday) return { text: 'Yesterday', tone: 'overdue' };
+  const dt = new Date(iso + 'T12:00:00');
+  const label = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return { text: label, tone: iso < today ? 'overdue' : 'normal' };
+}

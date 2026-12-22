@@ -1,0 +1,141 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --space-black: #030712;
+  --deep-void: #020617;
+  --surface-tab: #050811;
+  --surface-sidebar: #060913;
+  --surface-drawer: #070b14;
+  --border-slate: #1e293b;
+  --indigo: #6366f1;
+  --indigo-glow: #818cf8;
+  --ease-google: cubic-bezier(0.2, 0.0, 0, 1.0);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  background: var(--space-black);
+  color: #f1f5f9;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-emoji {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Expressive Google-inspired motion utilities */
+.motion-standard {
+  transition: all 220ms var(--ease-google);
+}
+.motion-spring {
+  transition: transform 320ms var(--ease-spring), opacity 180ms var(--ease-google), background-color 180ms var(--ease-google), border-color 180ms var(--ease-google);
+}
+
+@keyframes view-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-view-enter {
+  animation: view-enter 220ms var(--ease-google) both;
+}
+
+@keyframes panel-slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-right {
+  animation: panel-slide-in-right 240ms var(--ease-google) both;
+}
+
+@keyframes panel-slide-in-left {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+.animate-slide-left {
+  animation: panel-slide-in-left 220ms var(--ease-google) both;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.animate-fade-in {
+  animation: fade-in 200ms var(--ease-google) both;
+}
+
+@keyframes modal-pop {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-modal-pop {
+  animation: modal-pop 200ms var(--ease-google) both;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-toast-in {
+  animation: toast-in 240ms var(--ease-spring) both;
+}
+
+/* Custom checkbox spring + SVG checkmark stroke draw */
+@keyframes check-pop {
+  0%   { transform: scale(0.84); }
+  45%  { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes check-stroke {
+  from { stroke-dashoffset: 18; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes check-ripple {
+  0%   { transform: scale(0.8); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.animate-check-pop {
+  animation: check-pop 340ms var(--ease-spring) both;
+}
+.animate-check-stroke {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 0;
+  animation: check-stroke 220ms var(--ease-google) both;
+}
+.animate-check-ripple {
+  animation: check-ripple 420ms var(--ease-google) both;
+}
+
+/* Ensure date inputs stay dark */
+input[type="date"] {
+  color-scheme: dark;
+}

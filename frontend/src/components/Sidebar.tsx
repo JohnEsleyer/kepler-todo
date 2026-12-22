@@ -1,0 +1,278 @@
+import React from 'react';
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  FolderKanban,
+  Inbox,
+  Layers,
+  Pin,
+  Plus,
+  RotateCcw,
+  Settings,
+  Star,
+  Sun,
+} from 'lucide-react';
+import { Project, Task } from '../types/todo';
+import { getColor, isoDateOffset } from '../theme/colors';
+
+interface SidebarProps {
+  isOpen: boolean;
+  isCompact: boolean;
+  activeView: string;
+  projects: Project[];
+  tasks: Task[];
+  onSelectView: (view: string) => void;
+  onCollapse: () => void;
+  onCreateProject: () => void;
+  onEditProject: (project: Project) => void;
+  onPickProjectEmoji: (project: Project, rect: DOMRect) => void;
+  onClearFilters: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  isOpen,
+  isCompact,
+  activeView,
+  projects,
+  tasks,
+  onSelectView,
+  onCollapse,
+  onCreateProject,
+  onEditProject,
+  onPickProjectEmoji,
+  onClearFilters,
+}) => {
+  if (!isOpen) return null;
+
+  const today = isoDateOffset(0);
+  const hasOverdue = tasks.some((t) => t.dueDate && t.dueDate < today && t.status !== 'done');
+  const totalDone = tasks.filter((t) => t.status === 'done').length;
+
+  const smartViews = [
+    { id: 'projects',  label: 'Projects',   icon: FolderKanban, count: projects.length, color: 'indigo' },
+    { id: 'today',     label: 'Today',      icon: Sun,          count: tasks.filter((t) => t.dueDate && t.dueDate <= today && t.status !== 'done').length, color: 'solar', alert: hasOverdue },
+    { id: 'upcoming',  label: 'Calendar',   icon: CalendarDays, count: tasks.filter((t) => t.dueDate && t.status !== 'done').length, color: 'teal' },
+    { id: 'inbox',     label: 'Inbox',      icon: Inbox,        count: tasks.filter((t) => !t.projectId && t.status !== 'done').length, color: 'slate' },
+    { id: 'starred',   label: 'Starred',    icon: Star,         count: tasks.filter((t) => t.starred && t.status !== 'done').length, color: 'solar' },
+    { id: 'all',       label: 'All Tasks',  icon: Layers,       count: tasks.filter((t) => t.status !== 'done').length, color: 'celestial' },
+    { id: 'completed', label: 'Completed',  icon: CheckCircle2, count: totalDone, color: 'emerald' },
+  ];
+
+  const tagCounts: Record<string, number> = {};
+  tasks.forEach((t) => t.tags.forEach((tag) => { tagCounts[tag] = (tagCounts[tag] || 0) + 1; }));
+  const topTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+  const pinnedProjects = projects.filter((p) => p.isPinned);
+  const otherProjects = projects.filter((p) => !p.isPinned);
+
+  const handleSelect = (view: string) => {
+    onSelectView(view);
+    if (isCompact) onCollapse();
+  };
+
+  const renderProjectRow = (p: Project) => {
+    const col = getColor(p.color);
+    const openCount = tasks.filter((t) => t.projectId === p.id && t.status !== 'done').length;
+    const active = activeView === `proj:${p.id}`;
+
+    return (
+      <div
+        key={p.id}
+        onClick={() => handleSelect(`proj:${p.id}`)}
+        className={`group relative flex cursor-pointer items-center justify-between gap-2 overflow-hidden rounded-xl border px-2.5 py-2 text-xs font-medium transition-all duration-150 ${
+          active ? 'text-white' : 'border-transparent text-slate-400 hover:bg-slate-800/50 hover:text-slate-100'
+        }`}
+        style={active ? { backgroundColor: col.soft, borderColor: col.border } : undefined}
+      >
+        <span
+          className="absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-r-full transition-opacity"
+          style={{ backgroundColor: col.hex, opacity: active ? 1 : 0.65 }}
+        />
+        <div className="flex min-w-0 items-center gap-2 pl-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPickProjectEmoji(p, e.currentTarget.getBoundingClientRect());
+            }}
+            className="font-emoji flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm transition hover:scale-110 hover:bg-white/10"
+            title="Change project emoji"
+          >
+            {p.emoji}
+          </button>
+          <span className="truncate">{p.name}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onEditProject(p); }}
+            className="rounded p-1 text-slate-500 opacity-0 transition hover:bg-white/10 hover:text-white group-hover:opacity-100"
+            title="Project settings"
+          >
+            <Settings size={12} />
+          </button>
+          <span className="rounded-md border border-slate-800/80 bg-[#020617]/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+            {openCount}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const sidebarContent = (
+    <aside
+      className={`flex h-full w-64 shrink-0 select-none flex-col border-r border-slate-800/80 bg-[#060913] ${
+        isCompact ? 'animate-slide-left relative z-40 shadow-2xl shadow-black/80' : ''
+      }`}
+    >
+      {/* Sidebar header with explicit < collapse button */}
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-800/70 px-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+          <Layers size={14} className="text-indigo-400" />
+          <span>Workspace</span>
+        </div>
+        <button
+          type="button"
+          onClick={onCollapse}
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/70 text-slate-300 transition hover:border-slate-700 hover:bg-slate-800 hover:text-white active:scale-95"
+          title="Collapse sidebar"
+        >
+          <ChevronLeft size={15} />
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
+        {/* Smart Views (Lucide icons only) */}
+        <div>
+          <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Focus</p>
+          <div className="space-y-0.5">
+            {smartViews.map((v) => {
+              const Icon = v.icon;
+              const col = getColor(v.color);
+              const active = activeView === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => handleSelect(v.id)}
+                  className={`relative flex w-full items-center justify-between rounded-xl border px-2.5 py-2 text-xs font-medium transition-all duration-150 ${
+                    active ? 'text-white' : 'border-transparent text-slate-400 hover:bg-slate-800/50 hover:text-slate-100'
+                  }`}
+                  style={active ? { backgroundColor: col.soft, borderColor: col.border } : undefined}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon size={15} style={{ color: active ? col.hex : undefined }} />
+                    <span>{v.label}</span>
+                  </span>
+                  <span
+                    className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] ${
+                      v.alert
+                        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                        : 'border-slate-800/80 bg-[#020617]/70 text-slate-500'
+                    }`}
+                  >
+                    {v.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Pinned Projects */}
+        {pinnedProjects.length > 0 && (
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <Pin size={10} />
+              <span>Pinned</span>
+            </div>
+            <div className="space-y-0.5">{pinnedProjects.map(renderProjectRow)}</div>
+          </div>
+        )}
+
+        {/* All Projects */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between px-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Projects</span>
+            <button
+              type="button"
+              onClick={onCreateProject}
+              className="rounded-md p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+              title="New Project"
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+          <div className="space-y-0.5">
+            {otherProjects.map(renderProjectRow)}
+            {otherProjects.length === 0 && pinnedProjects.length === 0 && (
+              <p className="px-2 py-2 text-[11px] text-slate-600">No projects yet.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Color Tags */}
+        {topTags.length > 0 && (
+          <div>
+            <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Tags</p>
+            <div className="flex flex-wrap gap-1.5 px-1.5">
+              {topTags.map(([tag, count], i) => {
+                const col = getColor(['indigo', 'celestial', 'quantum', 'emerald', 'solar', 'nebula'][i % 6]);
+                const active = activeView === `tag:${tag}`;
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => handleSelect(`tag:${tag}`)}
+                    className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition hover:brightness-110"
+                    style={{
+                      backgroundColor: active ? col.soft : 'rgba(11,15,25,0.8)',
+                      borderColor: active ? col.border : '#1e293b',
+                      color: active ? col.text : '#94a3b8',
+                    }}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: col.hex }} />
+                    <span>{tag}</span>
+                    <span className="font-mono text-[9px] opacity-60">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex h-11 shrink-0 items-center justify-between border-t border-slate-800/70 bg-[#050811] px-3 text-[11px] text-slate-400">
+        <span className="font-mono">
+          {totalDone}/{tasks.length} done
+        </span>
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-slate-400 transition hover:bg-slate-800 hover:text-white"
+        >
+          <RotateCcw size={11} />
+          <span>Reset</span>
+        </button>
+      </div>
+    </aside>
+  );
+
+  // On small horizontal screens, float above the content and close when clicking the open right area
+  if (isCompact) {
+    return (
+      <div className="fixed inset-0 top-11 z-40 flex">
+        {sidebarContent}
+        <div
+          className="animate-fade-in flex-1 bg-black/50 backdrop-blur-[2px] transition-opacity"
+          onClick={onCollapse}
+          aria-label="Close sidebar"
+        />
+      </div>
+    );
+  }
+
+  return sidebarContent;
+};
