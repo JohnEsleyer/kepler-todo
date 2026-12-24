@@ -109,7 +109,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <Settings size={12} />
           </button>
-          <span className="rounded-md border border-slate-800/80 bg-[#020617]/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+          <span
+            className={`min-w-[22px] rounded-md border px-1.5 py-0.5 text-center font-mono text-[10.5px] font-bold leading-none ${
+              openCount === 0 ? 'border-slate-700/70 bg-slate-800/50 text-slate-400' : ''
+            }`}
+            style={
+              openCount > 0
+                ? {
+                    backgroundColor: active ? `${col.hex}40` : `${col.hex}2b`,
+                    borderColor: active ? col.hex : `${col.hex}88`,
+                    color: active ? '#ffffff' : col.text,
+                  }
+                : undefined
+            }
+          >
             {openCount}
           </span>
         </div>
@@ -163,11 +176,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <span>{v.label}</span>
                   </span>
                   <span
-                    className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] ${
+                    className={`min-w-[22px] rounded-md border px-1.5 py-0.5 text-center font-mono text-[10.5px] font-bold leading-none ${
                       v.alert
-                        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                        : 'border-slate-800/80 bg-[#020617]/70 text-slate-500'
+                        ? 'border-rose-400/75 bg-rose-500/25 text-rose-100 shadow-sm shadow-rose-950/60'
+                        : v.count === 0
+                          ? 'border-slate-700/70 bg-slate-800/50 text-slate-400'
+                          : ''
                     }`}
+                    style={
+                      !v.alert && v.count > 0
+                        ? {
+                            backgroundColor: active ? `${col.hex}40` : `${col.hex}2b`,
+                            borderColor: active ? col.hex : `${col.hex}88`,
+                            color: active ? '#ffffff' : col.text,
+                          }
+                        : undefined
+                    }
                   >
                     {v.count}
                   </span>
@@ -231,7 +255,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: col.hex }} />
                     <span>{tag}</span>
-                    <span className="font-mono text-[9px] opacity-60">{count}</span>
+                    <span
+                      className="rounded bg-black/30 px-1 py-0.5 font-mono text-[10px] font-bold leading-none"
+                      style={{ color: active ? '#ffffff' : col.text }}
+                    >
+                      {count}
+                    </span>
                   </button>
                 );
               })}
@@ -241,9 +270,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="flex h-11 shrink-0 items-center border-t border-slate-800/70 bg-[#050811] px-3 text-[11px] text-slate-400">
-        <span className="font-mono">
-          {totalDone}/{tasks.length} done
+      <div className="flex h-11 shrink-0 items-center border-t border-slate-800/70 bg-[#050811] px-3 text-[11px] text-slate-300">
+        <span className="font-mono font-semibold">
+          <span className="text-emerald-300">{totalDone}</span>
+          <span className="text-slate-500">/</span>
+          <span>{tasks.length}</span> done
         </span>
       </div>
     </aside>

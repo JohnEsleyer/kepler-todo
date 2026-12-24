@@ -4,6 +4,7 @@ import {
   CalendarOff,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Maximize2,
   Minimize2,
   Plus,
@@ -11,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Project, Task } from '../types/todo';
-import { getColor, isoDateOffset } from '../theme/colors';
+import { formatDueLabel, formatTimeLabel, getColor, isoDateOffset } from '../theme/colors';
 
 interface CalendarPanelProps {
   isOpen: boolean;
@@ -19,16 +20,25 @@ interface CalendarPanelProps {
   onToggleFullScreen: () => void;
   onClose?: () => void;
   selectedDate: string; // YYYY-MM-DD
+  selectedTime?: string; // HH:MM or '' (whole day)
   mode: 'pick' | 'browse';
   pickerTitle?: string;
   projects: Project[];
   tasks: Task[];
   onSelectDate: (iso: string) => void;
+  onSelectDateTime?: (iso: string, time: string) => void;
   onSelectTask?: (taskId: string) => void;
   onQuickAddOnDate?: (iso: string) => void;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const TIME_PRESETS = [
+  { label: '9 AM', value: '09:00' },
+  { label: '12 PM', value: '12:00' },
+  { label: '3 PM', value: '15:00' },
+  { label: '6 PM', value: '18:00' },
+  { label: '9 PM', value: '21:00' },
+];
 
 function toISO(y: number, m: number, d: number): string {
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -41,17 +51,27 @@ function parseInitial(dateISO: string): Date {
   return new Date();
 }
 
+function compareByDueTime(a: Task, b: Task): number {
+  const at = a.dueTime || '';
+  const bt = b.dueTime || '';
+  if (!at && bt) return -1;
+  if (at && !bt) return 1;
+  return at.localeCompare(bt);
+}
+
 export const CalendarPanel: React.FC<CalendarPanelProps> = ({
   isOpen,
   fullScreen,
   onToggleFullScreen,
   onClose,
   selectedDate,
+  selectedTime = '',
   mode,
   pickerTitle,
   projects,
   tasks,
   onSelectDate,
+  onSelectDateTime,
   onSelectTask,
   onQuickAddOnDate,
 }) => {
@@ -59,18 +79,33 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
 
   const [cursorYear, setCursorYear] = useState(initialDate.getFullYear());
   const [cursorMonth, setCursorMonth] = useState(initialDate.getMonth());
+  const [draftDate, setDraftDate] = useState(selectedDate);
+  const [draftTime, setDraftTime] = useState(selectedTime);
   const todayISO = isoDateOffset(0);
 
   // Re-center the visible month whenever the panel opens or the selection jumps
   // (e.g. picking a date for a different task, or pressing "Today").
   useEffect(() => {
     if (!isOpen) return;
+    setDraftDate(selectedDate);
+    setDraftTime(selectedTime || '');
     const d = parseInitial(selectedDate);
     setCursorYear(d.getFullYear());
     setCursorMonth(d.getMonth());
-  }, [isOpen, selectedDate]);
+  }, [isOpen, selectedDate, selectedTime]);
 
   if (!isOpen) return null;
+
+  const activeDate = mode === 'pick' ? draftDate : selectedDate;
+
+  const commitPick = (iso: string, time: string) => {
+    const cleanTime = iso ? time : '';
+    if (onSelectDateTime) {
+      onSelectDateTime(iso, cleanTime);
+    } else {
+      onSelectDate(iso);
+    }
+  };
 
   const firstDay = new Date(cursorYear, cursorMonth, 1).getDay();
   const daysInMonth = new Date(cursorYear, cursorMonth + 1, 0).getDate();
@@ -100,6 +135,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
     arr.push(t);
     tasksByDate.set(t.dueDate, arr);
   });
+  tasksByDate.forEach((arr) => arr.sort(compareByDueTime));
 
   const projectMap = new Map(projects.map((p) => [p.id, p]));
   const monthLabel = new Date(cursorYear, cursorMonth, 1).toLocaleDateString(undefined, {
@@ -121,6 +157,32 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
     { label: 'No Date', iso: '', icon: CalendarOff },
   ];
 
+  const handleCellClick = (iso: string) => {
+    if (mode === 'pick') {
+      setDraftDate(iso);
+      const d = parseInitial(iso);
+      setCursorYear(d.getFullYear());
+      setCursorMonth(d.getMonth());
+    } else {
+      onSelectDate(iso);
+    }
+  };
+
+  const handlePresetClick = (iso: string) => {
+    if (mode === 'pick') {
+      if (!iso) {
+        commitPick('', '');
+        return;
+      }
+      setDraftDate(iso);
+      const d = parseInitial(iso);
+      setCursorYear(d.getFullYear());
+      setCursorMonth(d.getMonth());
+    } else {
+      onSelectDate(iso);
+    }
+  };
+
   const containerClass =
     mode === 'browse' && !onClose
       ? 'flex h-full w-full flex-col bg-[#030712]'
@@ -128,8 +190,9 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
         ? 'animate-modal-pop fixed inset-0 z-[180] flex flex-col bg-[#030712]/98 backdrop-blur-xl'
         : 'animate-slide-right fixed bottom-0 right-0 top-11 z-[160] flex w-full max-w-[540px] flex-col border-l border-slate-800 bg-[#050811] shadow-2xl shadow-black/85';
 
-  const activeDayTasks = selectedDate ? tasksByDate.get(selectedDate) || [] : [];
+  const activeDayTasks = activeDate ? tasksByDate.get(activeDate) || [] : [];
   const showChips = mode === 'browse' || fullScreen;
+  const draftDueSummary = draftDate ? formatDueLabel(draftDate, draftTime) : null;
 
   return (
     <div className={containerClass}>
@@ -145,7 +208,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
             </h2>
             <p className="text-[11px] text-slate-400">
               {mode === 'pick'
-                ? 'Choose a date below or tap a quick preset.'
+                ? 'Choose a date and time (or Whole day), then save.'
                 : 'Click any day to inspect or schedule tasks.'}
             </p>
           </div>
@@ -158,7 +221,8 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
               const now = new Date();
               setCursorYear(now.getFullYear());
               setCursorMonth(now.getMonth());
-              if (mode === 'browse') onSelectDate(todayISO);
+              if (mode === 'pick') setDraftDate(todayISO);
+              else onSelectDate(todayISO);
             }}
             className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-700"
           >
@@ -206,12 +270,12 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800/70 bg-[#060913] px-5 py-2.5">
         {quickPresets.map((p) => {
           const Icon = p.icon;
-          const active = selectedDate === p.iso;
+          const active = activeDate === p.iso;
           return (
             <button
               key={p.label}
               type="button"
-              onClick={() => onSelectDate(p.iso)}
+              onClick={() => handlePresetClick(p.iso)}
               className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-all duration-150 active:scale-95 ${
                 active
                   ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200'
@@ -237,14 +301,17 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
         {cells.map((cell) => {
           const dayTasks = tasksByDate.get(cell.iso) || [];
           const isToday = cell.iso === todayISO;
-          const isSelected = cell.iso === selectedDate;
+          const isSelected = cell.iso === activeDate;
           const openTasks = dayTasks.filter((t) => t.status !== 'done');
 
           return (
             <button
               key={cell.iso}
               type="button"
-              onClick={() => onSelectDate(cell.iso)}
+              onClick={() => handleCellClick(cell.iso)}
+              onDoubleClick={() => {
+                if (mode === 'pick') commitPick(cell.iso, draftTime);
+              }}
               className={`group relative flex flex-col items-stretch overflow-hidden rounded-xl border p-2 text-left transition-all duration-150 ${
                 isSelected
                   ? 'border-indigo-500 bg-indigo-600/18 shadow-lg shadow-indigo-950/50'
@@ -266,7 +333,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
                   {cell.day}
                 </span>
                 {openTasks.length > 0 && (
-                  <span className="rounded-md bg-slate-900/90 px-1.5 py-0.5 font-mono text-[9px] text-slate-400">
+                  <span className="rounded-md bg-slate-900/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-300">
                     {openTasks.length}
                   </span>
                 )}
@@ -277,6 +344,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
                   {dayTasks.slice(0, 3).map((t) => {
                     const proj = t.projectId ? projectMap.get(t.projectId) : undefined;
                     const col = getColor(t.color || proj?.color || 'slate');
+                    const timeStr = formatTimeLabel(t.dueTime);
                     return (
                       <div
                         key={t.id}
@@ -292,6 +360,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
                         style={{ backgroundColor: col.soft, borderColor: col.border, color: col.text }}
                       >
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: col.hex }} />
+                        {timeStr && <span className="shrink-0 font-mono text-[9px] opacity-80">{timeStr}</span>}
                         <span className="truncate">{t.title}</span>
                       </div>
                     );
@@ -321,6 +390,93 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
           );
         })}
       </div>
+
+      {/* Time of day & Save footer in pick mode */}
+      {mode === 'pick' && (
+        <div className="shrink-0 space-y-3 border-t border-slate-800 bg-[#060913] px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <Clock size={12} className="text-indigo-400" />
+              Time
+            </span>
+            <button
+              type="button"
+              onClick={() => setDraftTime('')}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 ${
+                !draftTime
+                  ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-100'
+                  : 'border-slate-800 bg-[#0b0f19] text-slate-400 hover:border-slate-700 hover:text-white'
+              }`}
+            >
+              Whole day
+            </button>
+            <input
+              type="time"
+              value={draftTime}
+              onChange={(e) => {
+                const next = e.target.value;
+                setDraftTime(next);
+                if (next && !draftDate) setDraftDate(todayISO);
+              }}
+              aria-label="Time of day"
+              className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] outline-none transition ${
+                draftTime
+                  ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100 focus:border-indigo-400'
+                  : 'border-slate-800 bg-[#0b0f19] text-slate-300 focus:border-indigo-500'
+              }`}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {TIME_PRESETS.map((preset) => {
+              const active = draftTime === preset.value;
+              return (
+                <button
+                  key={preset.value}
+                  type="button"
+                  onClick={() => {
+                    setDraftTime(preset.value);
+                    if (!draftDate) setDraftDate(todayISO);
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition active:scale-95 ${
+                    active
+                      ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200'
+                      : 'border-slate-800 bg-[#0b0f19] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <span className="truncate font-mono text-[11px] text-slate-300">
+              {draftDueSummary
+                ? `${draftDueSummary.dateText} · ${draftDueSummary.timeText || 'Whole day'}`
+                : 'No due date'}
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:text-white"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => commitPick(draftDate, draftTime)}
+                className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 active:scale-95"
+              >
+                Save Schedule
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Selected Day Agenda Footer in browse mode */}
       {mode === 'browse' && selectedDate && (
@@ -353,6 +509,7 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
               activeDayTasks.map((t) => {
                 const proj = t.projectId ? projectMap.get(t.projectId) : undefined;
                 const col = getColor(t.color || proj?.color || 'slate');
+                const timeStr = formatTimeLabel(t.dueTime);
                 return (
                   <button
                     key={t.id}
@@ -362,6 +519,11 @@ export const CalendarPanel: React.FC<CalendarPanelProps> = ({
                     style={{ backgroundColor: col.soft, borderColor: col.border, color: col.text }}
                   >
                     {proj?.emoji && <span className="font-emoji">{proj.emoji}</span>}
+                    {timeStr && (
+                      <span className="rounded bg-black/25 px-1.5 py-0.5 font-mono text-[10px]">
+                        {timeStr}
+                      </span>
+                    )}
                     <span className={t.status === 'done' ? 'line-through opacity-60' : ''}>{t.title}</span>
                   </button>
                 );

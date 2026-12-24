@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   CalendarDays,
   CheckCircle2,
+  Clock,
   Columns3,
   FolderKanban,
   Inbox,
@@ -53,6 +54,7 @@ interface CalendarState {
   fullScreen: boolean;
   mode: 'pick' | 'browse';
   date: string;
+  time: string;
   taskId: string | null;
   overlay: boolean;
 }
@@ -82,6 +84,7 @@ function taskToInput(t: Task): SaveTaskInput {
     status: t.status,
     priority: t.priority,
     dueDate: t.dueDate,
+    dueTime: t.dueTime,
     starred: t.starred,
     tags: t.tags,
   };
@@ -197,6 +200,8 @@ const TodoApp: React.FC = () => {
   // -------------------------------------------------------------- Quick add
   const [quickAddText, setQuickAddText] = useState('');
   const [quickAddDue, setQuickAddDue] = useState('');
+  const [quickAddTime, setQuickAddTime] = useState('');
+  const [showQuickTime, setShowQuickTime] = useState(false);
   const quickAddRef = useRef<HTMLInputElement>(null);
 
   // ------------------------------------------------------- Scroll handling
@@ -388,6 +393,7 @@ const TodoApp: React.FC = () => {
       title: string;
       projectId: string | null;
       dueDate?: string;
+      dueTime?: string;
       status?: TaskStatus;
       starred?: boolean;
       tags?: string[];
@@ -395,6 +401,7 @@ const TodoApp: React.FC = () => {
     }): Promise<Task | null> => {
       const title = opts.title.trim();
       if (!title) return null;
+      const dueDate = opts.dueDate ?? '';
       try {
         const created = await TodoAPI.saveTask({
           id: '',
@@ -405,7 +412,8 @@ const TodoApp: React.FC = () => {
           color: '',
           status: opts.status ?? 'todo',
           priority: 'medium',
-          dueDate: opts.dueDate ?? '',
+          dueDate,
+          dueTime: dueDate ? (opts.dueTime ?? '') : '',
           starred: opts.starred ?? false,
           tags: opts.tags ?? [],
         });
@@ -532,6 +540,8 @@ const TodoApp: React.FC = () => {
     setCalendar(null);
     setQuickAddText('');
     setQuickAddDue('');
+    setQuickAddTime('');
+    setShowQuickTime(false);
   }, []);
 
   const toggleGroup = useCallback((key: string) => {
@@ -545,6 +555,7 @@ const TodoApp: React.FC = () => {
       fullScreen: false,
       mode: 'pick',
       date: task.dueDate || isoDateOffset(0),
+      time: task.dueTime || '',
       taskId: task.id,
       overlay: true,
     });
@@ -556,6 +567,7 @@ const TodoApp: React.FC = () => {
       fullScreen: false,
       mode: 'browse',
       date: browseDate,
+      time: '',
       taskId: null,
       overlay: true,
     });
@@ -565,12 +577,34 @@ const TodoApp: React.FC = () => {
     (iso: string) => {
       if (!calendar) return;
       if (calendar.mode === 'pick' && calendar.taskId) {
-        patchTask(calendar.taskId, { dueDate: iso });
+        patchTask(calendar.taskId, { dueDate: iso, ...(iso ? {} : { dueTime: '' }) });
         setCalendar(null);
         notify(iso ? 'Due date updated' : 'Due date cleared');
       } else {
         setBrowseDate(iso);
-        setCalendar((cur) => (cur ? { ...cur, date: iso } : cur));
+        setCalendar((cur) => (cur ? { ...cur, date: iso, time: '' } : cur));
+      }
+    },
+    [calendar, notify, patchTask]
+  );
+
+  const handleCalendarSelectDateTime = useCallback(
+    (iso: string, time: string) => {
+      if (!calendar) return;
+      if (calendar.mode === 'pick' && calendar.taskId) {
+        const cleanTime = iso ? time : '';
+        patchTask(calendar.taskId, { dueDate: iso, dueTime: cleanTime });
+        setCalendar(null);
+        notify(
+          !iso
+            ? 'Due date cleared'
+            : cleanTime
+              ? 'Due date & time updated'
+              : 'Due date set (whole day)'
+        );
+      } else {
+        setBrowseDate(iso);
+        setCalendar((cur) => (cur ? { ...cur, date: iso, time: '' } : cur));
       }
     },
     [calendar, notify, patchTask]
@@ -586,6 +620,7 @@ const TodoApp: React.FC = () => {
         title: 'New task',
         projectId: currentProjectId(),
         dueDate: iso,
+        dueTime: '',
         select: true,
       });
       if (created) setCalendar(null);
@@ -600,19 +635,23 @@ const TodoApp: React.FC = () => {
     const extras: {
       projectId: string | null;
       dueDate?: string;
+      dueTime?: string;
       starred?: boolean;
       tags?: string[];
     } = { projectId: currentProjectId() };
 
     if (activeView === 'today') extras.dueDate = quickAddDue || isoDateOffset(0);
     else if (quickAddDue) extras.dueDate = quickAddDue;
+    if (extras.dueDate && quickAddTime) extras.dueTime = quickAddTime;
     if (activeView === 'starred') extras.starred = true;
     if (activeView.startsWith('tag:')) extras.tags = [activeView.slice(4)];
 
     setQuickAddText('');
     setQuickAddDue('');
+    setQuickAddTime('');
+    setShowQuickTime(false);
     await createTask({ title, ...extras });
-  }, [activeView, createTask, currentProjectId, quickAddDue, quickAddText]);
+  }, [activeView, createTask, currentProjectId, quickAddDue, quickAddText, quickAddTime]);
 
   const handleNewTask = useCallback(() => {
     const wantsQuickAdd = activeView !== 'projects' && activeView !== 'upcoming';
@@ -732,7 +771,7 @@ const TodoApp: React.FC = () => {
     let list = tasks;
 
     if (activeView === 'today') {
-      list = tasks.filter((t) => t.dueDate && t.dueDate <= today && t.status !== 'done');
+      list = tasks.filter((t) => t.dueDate && t.dueDate <= today);
     } else if (activeView === 'inbox') {
       list = tasks.filter((t) => !t.projectId);
     } else if (activeView === 'starred') {
@@ -1023,130 +1062,187 @@ const TodoApp: React.FC = () => {
 
         {/* Content + inspector */}
         <div className="relative flex min-h-0 min-w-0 flex-1">
-          <section
-            ref={scrollRef}
-            className={`min-w-0 flex-1 ${activeView === 'upcoming' ? 'overflow-hidden' : 'overflow-y-auto'}`}
-          >
-            {activeView === 'upcoming' ? (
-              <CalendarPanel
-                isOpen
-                fullScreen={false}
-                onToggleFullScreen={() =>
-                  setCalendar({
-                    open: true,
-                    fullScreen: true,
-                    mode: 'browse',
-                    date: browseDate,
-                    taskId: null,
-                    overlay: true,
-                  })
-                }
-                selectedDate={browseDate}
-                mode="browse"
-                projects={projects}
-                tasks={tasks}
-                onSelectDate={setBrowseDate}
-                onSelectTask={(id) => setSelectedTaskId(id)}
-                onQuickAddOnDate={handleQuickAddOnDate}
-              />
-            ) : (
-              <div key={activeView} className="animate-view-enter mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
-                {activeView === 'projects' ? (
-                  <ProjectsGridView
-                    projects={projects}
-                    tasks={tasks}
-                    search={search}
-                    onOpenProject={(id) => setActiveView(`proj:${id}`)}
-                    onCreateProject={() => setProjectModal({ open: true, project: null })}
-                    onEditProject={(p) => setProjectModal({ open: true, project: p })}
-                    onTogglePin={(p) => patchProject(p, { isPinned: !p.isPinned })}
-                    onPickEmoji={pickProjectEmoji}
-                  />
-                ) : (
-                  <>
-                    {/* Quick add bar */}
-                    {isTaskView && (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          submitQuickAdd();
-                        }}
-                        className="mb-4 flex items-center gap-2 rounded-2xl border border-slate-800 bg-[#070b14] py-1.5 pl-3.5 pr-1.5 transition-all duration-200 focus-within:border-indigo-500/60 focus-within:bg-[#0a0f1c] focus-within:shadow-lg focus-within:shadow-indigo-950/30"
-                      >
-                        <Plus size={16} className="shrink-0 text-indigo-400" />
-                        <input
-                          ref={quickAddRef}
-                          value={quickAddText}
-                          onChange={(e) => setQuickAddText(e.target.value)}
-                          placeholder={quickAddPlaceholder}
-                          className="min-w-0 flex-1 bg-transparent py-1 text-[13px] text-white outline-none placeholder:text-slate-500"
-                        />
-                        {quickAddDue && (
-                          <button
-                            type="button"
-                            onClick={() => setQuickAddDue('')}
-                            className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 py-1 text-[10.5px] font-medium text-amber-300 transition hover:brightness-110"
-                            title="Remove due date"
-                          >
-                            <CalendarDays size={10} />
-                            {quickAddDue}
-                            <X size={10} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            setQuickAddDue(quickAddDue ? '' : isoDateOffset(0));
-                            quickAddRef.current?.focus();
-                            e.preventDefault();
-                          }}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-800 hover:text-white"
-                          title={quickAddDue ? 'Clear due date' : 'Set due date to today'}
-                        >
-                          <CalendarDays size={14} />
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={!quickAddText.trim()}
-                          className="shrink-0 rounded-xl bg-indigo-600/90 px-3 py-1.5 text-[11.5px] font-semibold text-white transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
-                        >
-                          Add
-                        </button>
-                      </form>
-                    )}
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <section
+              ref={scrollRef}
+              className={`min-w-0 flex-1 ${activeView === 'upcoming' ? 'overflow-hidden' : 'overflow-y-auto'}`}
+            >
+              {activeView === 'upcoming' ? (
+                <CalendarPanel
+                  isOpen
+                  fullScreen={false}
+                  onToggleFullScreen={() =>
+                    setCalendar({
+                      open: true,
+                      fullScreen: true,
+                      mode: 'browse',
+                      date: browseDate,
+                      time: '',
+                      taskId: null,
+                      overlay: true,
+                    })
+                  }
+                  selectedDate={browseDate}
+                  mode="browse"
+                  projects={projects}
+                  tasks={tasks}
+                  onSelectDate={setBrowseDate}
+                  onSelectTask={(id) => setSelectedTaskId(id)}
+                  onQuickAddOnDate={handleQuickAddOnDate}
+                />
+              ) : (
+                <div key={activeView} className="animate-view-enter mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
+                  {activeView === 'projects' ? (
+                    <ProjectsGridView
+                      projects={projects}
+                      tasks={tasks}
+                      search={search}
+                      onOpenProject={(id) => setActiveView(`proj:${id}`)}
+                      onCreateProject={() => setProjectModal({ open: true, project: null })}
+                      onEditProject={(p) => setProjectModal({ open: true, project: p })}
+                      onTogglePin={(p) => patchProject(p, { isPinned: !p.isPinned })}
+                      onPickEmoji={pickProjectEmoji}
+                    />
+                  ) : viewMode === 'board' ? (
+                    <KanbanBoardView
+                      tasks={viewTasks}
+                      projects={projects}
+                      activeView={activeView}
+                      selectedTaskId={selectedTaskId}
+                      onSelectTask={setSelectedTaskId}
+                      onToggleDone={toggleDone}
+                      onToggleStar={toggleStar}
+                      onMoveStatus={moveTaskStatus}
+                      onQuickAddStatus={handleQuickAddStatus}
+                    />
+                  ) : (
+                    <TaskListView
+                      tasks={viewTasks}
+                      projects={projects}
+                      groupBy={groupBy}
+                      activeView={activeView}
+                      selectedTaskId={selectedTaskId}
+                      collapsedGroups={collapsedGroups}
+                      onToggleGroup={toggleGroup}
+                      onSelectTask={setSelectedTaskId}
+                      onToggleDone={toggleDone}
+                      onToggleStar={toggleStar}
+                      onPickDate={openDatePicker}
+                    />
+                  )}
+                </div>
+              )}
+            </section>
 
-                    {viewMode === 'board' ? (
-                      <KanbanBoardView
-                        tasks={viewTasks}
-                        projects={projects}
-                        activeView={activeView}
-                        selectedTaskId={selectedTaskId}
-                        onSelectTask={setSelectedTaskId}
-                        onToggleDone={toggleDone}
-                        onToggleStar={toggleStar}
-                        onMoveStatus={moveTaskStatus}
-                        onQuickAddStatus={handleQuickAddStatus}
+            {/* Fixed hovering quick add bar */}
+            {isTaskView && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center bg-gradient-to-t from-[#030712] via-[#030712]/75 to-transparent px-4 pb-4 pt-6 sm:px-6">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitQuickAdd();
+                  }}
+                  className="pointer-events-auto flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-slate-700/80 bg-[#0b1120]/90 py-2 pl-4 pr-2 shadow-2xl shadow-black/80 backdrop-blur-xl transition-all duration-200 focus-within:border-indigo-500/80 focus-within:bg-[#0d1426]/95 focus-within:shadow-indigo-950/50"
+                >
+                  <Plus size={16} className="shrink-0 text-indigo-400" />
+                  <input
+                    ref={quickAddRef}
+                    value={quickAddText}
+                    onChange={(e) => setQuickAddText(e.target.value)}
+                    placeholder={quickAddPlaceholder}
+                    className="min-w-[140px] flex-1 bg-transparent py-1 text-[13px] text-white outline-none placeholder:text-slate-400"
+                  />
+                  {quickAddDue && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickAddDue('');
+                        setQuickAddTime('');
+                        setShowQuickTime(false);
+                      }}
+                      className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2 py-1 text-[10.5px] font-medium text-amber-200 transition hover:brightness-110"
+                      title="Remove due date"
+                    >
+                      <CalendarDays size={10} />
+                      {quickAddDue === isoDateOffset(0) ? 'Today' : quickAddDue}
+                      <X size={10} />
+                    </button>
+                  )}
+                  {(showQuickTime || quickAddTime) && (
+                    <div className="flex shrink-0 items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-1.5 py-0.5">
+                      <input
+                        type="time"
+                        value={quickAddTime}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setQuickAddTime(v);
+                          if (v && !quickAddDue) setQuickAddDue(isoDateOffset(0));
+                        }}
+                        aria-label="Due time (empty for whole day)"
+                        title="Time of day (leave empty for whole day)"
+                        className="bg-transparent font-mono text-[10.5px] text-indigo-100 outline-none"
                       />
-                    ) : (
-                      <TaskListView
-                        tasks={viewTasks}
-                        projects={projects}
-                        groupBy={groupBy}
-                        activeView={activeView}
-                        selectedTaskId={selectedTaskId}
-                        collapsedGroups={collapsedGroups}
-                        onToggleGroup={toggleGroup}
-                        onSelectTask={setSelectedTaskId}
-                        onToggleDone={toggleDone}
-                        onToggleStar={toggleStar}
-                        onPickDate={openDatePicker}
-                      />
-                    )}
-                  </>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickAddTime('');
+                          setShowQuickTime(false);
+                        }}
+                        className="rounded p-0.5 text-indigo-300/80 hover:text-white"
+                        title="Whole day"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      if (quickAddDue) {
+                        setQuickAddDue('');
+                        setQuickAddTime('');
+                        setShowQuickTime(false);
+                      } else {
+                        setQuickAddDue(isoDateOffset(0));
+                      }
+                      quickAddRef.current?.focus();
+                      e.preventDefault();
+                    }}
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition hover:bg-slate-800 hover:text-white ${
+                      quickAddDue ? 'text-amber-300' : 'text-slate-400'
+                    }`}
+                    title={quickAddDue ? 'Clear due date' : 'Set due date to today'}
+                  >
+                    <CalendarDays size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      const next = !showQuickTime;
+                      setShowQuickTime(next);
+                      if (next && !quickAddDue && activeView !== 'today') {
+                        setQuickAddDue(isoDateOffset(0));
+                      }
+                      e.preventDefault();
+                    }}
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition hover:bg-slate-800 hover:text-white ${
+                      quickAddTime || showQuickTime ? 'text-indigo-300' : 'text-slate-400'
+                    }`}
+                    title="Set time of day (or leave empty for whole day)"
+                  >
+                    <Clock size={14} />
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!quickAddText.trim()}
+                    className="shrink-0 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-[11.5px] font-semibold text-white transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    Add
+                  </button>
+                </form>
               </div>
             )}
-          </section>
+          </div>
 
           {selectedTask && (
             <TaskInspector
@@ -1174,17 +1270,19 @@ const TodoApp: React.FC = () => {
           onToggleFullScreen={() => setCalendar((cur) => (cur ? { ...cur, fullScreen: !cur.fullScreen } : cur))}
           onClose={() => setCalendar(null)}
           selectedDate={calendar.date}
+          selectedTime={calendar.time}
           mode={calendar.mode}
           pickerTitle={
             calendar.mode === 'pick'
               ? calendarTask
-                ? `Pick due date · ${calendarTask.title}`
-                : 'Pick due date'
+                ? `Pick schedule · ${calendarTask.title}`
+                : 'Pick schedule'
               : 'Schedule Calendar'
           }
           projects={projects}
           tasks={tasks}
           onSelectDate={handleCalendarSelectDate}
+          onSelectDateTime={handleCalendarSelectDateTime}
           onSelectTask={(id) => {
             setSelectedTaskId(id);
             setCalendar(null);

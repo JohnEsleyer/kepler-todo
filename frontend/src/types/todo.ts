@@ -31,6 +31,7 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string; // YYYY-MM-DD or ''
+  dueTime: string; // HH:MM (24h) or '' for whole day
   starred: boolean;
   tags: string[];
   position: number;
@@ -65,6 +66,7 @@ export interface SaveTaskInput {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  dueTime: string;
   starred: boolean;
   tags: string[];
 }

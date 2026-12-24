@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CalendarDays,
   CheckSquare,
@@ -39,8 +39,12 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
   onToggleStar,
   onPickDate,
 }) => {
+  const [completedExpanded, setCompletedExpanded] = useState(false);
   const projectMap = new Map(projects.map((p) => [p.id, p]));
   const showProjectChip = !activeView.startsWith('proj:');
+  const isCompletedView = activeView === 'completed';
+  const activeTasks = isCompletedView ? tasks : tasks.filter((t) => t.status !== 'done');
+  const completedTasks = isCompletedView ? [] : tasks.filter((t) => t.status === 'done');
 
   if (tasks.length === 0) {
     return (
@@ -58,20 +62,20 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
 
   let groups: Array<{ key: string; label: string; colorId: string; emoji?: string; items: Task[] }> = [];
   if (groupBy === 'none') {
-    groups = [{ key: 'all', label: 'Tasks', colorId: 'indigo', items: tasks }];
+    groups = activeTasks.length > 0 ? [{ key: 'all', label: 'Tasks', colorId: 'indigo', items: activeTasks }] : [];
   } else if (groupBy === 'status') {
     groups = STATUS_META.map((s) => ({
       key: `st-${s.id}`,
       label: s.label,
       colorId: s.color,
-      items: tasks.filter((t) => t.status === s.id),
+      items: activeTasks.filter((t) => t.status === s.id),
     })).filter((g) => g.items.length > 0);
   } else if (groupBy === 'priority') {
     groups = PRIORITY_META.map((p) => ({
       key: `pr-${p.id}`,
       label: p.label,
       colorId: p.color,
-      items: tasks.filter((t) => t.priority === p.id),
+      items: activeTasks.filter((t) => t.priority === p.id),
     })).filter((g) => g.items.length > 0);
   } else if (groupBy === 'project') {
     groups = projects
@@ -80,23 +84,171 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
         label: p.name,
         colorId: p.color,
         emoji: p.emoji,
-        items: tasks.filter((t) => t.projectId === p.id),
+        items: activeTasks.filter((t) => t.projectId === p.id),
       }))
       .filter((g) => g.items.length > 0);
-    const inbox = tasks.filter((t) => !t.projectId);
+    const inbox = activeTasks.filter((t) => !t.projectId);
     if (inbox.length > 0) groups.push({ key: 'pj-inbox', label: 'Inbox', colorId: 'slate', items: inbox });
   } else {
     const today = isoDateOffset(0);
+    const bySchedule = (a: Task, b: Task) => {
+      if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+      const at = a.dueTime || '';
+      const bt = b.dueTime || '';
+      if (!at && bt) return -1;
+      if (at && !bt) return 1;
+      return at.localeCompare(bt);
+    };
     groups = [
-      { key: 'due-over',  label: 'Overdue',  colorId: 'crimson', items: tasks.filter((t) => t.dueDate && t.dueDate < today) },
-      { key: 'due-today', label: 'Today',    colorId: 'solar',   items: tasks.filter((t) => t.dueDate === today) },
-      { key: 'due-later', label: 'Upcoming', colorId: 'teal',    items: tasks.filter((t) => t.dueDate && t.dueDate > today) },
-      { key: 'due-none',  label: 'No Date',  colorId: 'slate',   items: tasks.filter((t) => !t.dueDate) },
+      { key: 'due-over',  label: 'Overdue',  colorId: 'crimson', items: activeTasks.filter((t) => t.dueDate && t.dueDate < today).sort(bySchedule) },
+      { key: 'due-today', label: 'Today',    colorId: 'solar',   items: activeTasks.filter((t) => t.dueDate === today).sort(bySchedule) },
+      { key: 'due-later', label: 'Upcoming', colorId: 'teal',    items: activeTasks.filter((t) => t.dueDate && t.dueDate > today).sort(bySchedule) },
+      { key: 'due-none',  label: 'No Date',  colorId: 'slate',   items: activeTasks.filter((t) => !t.dueDate) },
     ].filter((g) => g.items.length > 0);
   }
 
+  const renderTaskRow = (t: Task) => {
+    const proj = t.projectId ? projectMap.get(t.projectId) : undefined;
+    const col = getColor(t.color || proj?.color || 'slate');
+    const prMeta = getPriorityMeta(t.priority);
+    const prCol = getColor(prMeta.color);
+    const stMeta = getStatusMeta(t.status);
+    const due = formatDueLabel(t.dueDate, t.dueTime);
+    const stDone = t.subtasks.filter((s) => s.done).length;
+    const isDone = t.status === 'done';
+    const isSelected = selectedTaskId === t.id;
+    const normalizedNote = t.notes.trim().replace(/\s+/g, ' ');
+    const notePreview = normalizedNote.length > 90 ? `${normalizedNote.slice(0, 90).trimEnd()}...` : normalizedNote;
+
+    return (
+      <div
+        key={t.id}
+        onClick={() => onSelectTask(t.id)}
+        className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-2.5 transition-all duration-150 ${
+          isSelected
+            ? 'bg-[#111827] shadow-lg'
+            : 'border-slate-800/85 bg-[#0b0f19]/80 hover:border-slate-700 hover:bg-[#0f172a]/90'
+        } ${isDone ? 'opacity-65' : ''}`}
+        style={{
+          borderColor: isSelected ? col.hex : undefined,
+        }}
+      >
+        {/* Colored left spine */}
+        <span
+          className="absolute bottom-0 left-0 top-0 w-[3.5px]"
+          style={{ backgroundColor: col.hex }}
+        />
+
+        <TaskCheckbox
+          checked={isDone}
+          color={isDone ? '#34d399' : col.hex}
+          onChange={() => onToggleDone(t)}
+        />
+
+        {t.emoji && (
+          <span className="font-emoji text-base leading-none">{t.emoji}</span>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span
+              className={`truncate text-[13px] font-semibold transition-colors ${
+                isDone ? 'text-slate-400 line-through' : 'text-slate-100'
+              }`}
+            >
+              {t.title}
+            </span>
+          </div>
+          {notePreview && (
+            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-400">
+              {notePreview}
+            </p>
+          )}
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {showProjectChip && (
+              <span
+                className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
+                style={{
+                  backgroundColor: proj ? getColor(proj.color).soft : 'rgba(15,23,42,0.7)',
+                  borderColor: proj ? getColor(proj.color).border : '#1e293b',
+                  color: proj ? getColor(proj.color).text : '#94a3b8',
+                }}
+              >
+                {proj ? (
+                  <span className="font-emoji">{proj.emoji}</span>
+                ) : (
+                  <Inbox size={10} />
+                )}
+                <span>{proj ? proj.name : 'Inbox'}</span>
+              </span>
+            )}
+
+            {groupBy !== 'status' && (
+              <span className="rounded-md border border-slate-800 bg-[#020617]/70 px-1.5 py-0.5 text-[10px] text-slate-400">
+                {stMeta.label}
+              </span>
+            )}
+
+            <span
+              className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
+              style={{ backgroundColor: prCol.soft, borderColor: prCol.border, color: prCol.text }}
+            >
+              <Flag size={9} />
+              {prMeta.label}
+            </span>
+
+            {due && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onPickDate(t); }}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition hover:brightness-110 ${
+                  due.tone === 'overdue'
+                    ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
+                    : due.tone === 'today'
+                      ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
+                      : 'border-slate-800 bg-[#020617]/70 text-slate-400'
+                }`}
+              >
+                <CalendarDays size={9} />
+                {due.text}
+              </button>
+            )}
+
+            {t.subtasks.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-[#020617]/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                <CheckSquare size={9} />
+                {stDone}/{t.subtasks.length}
+              </span>
+            )}
+
+            {t.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md border border-slate-800/80 bg-[#020617]/60 px-1.5 py-0.5 text-[10px] text-slate-400"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onToggleStar(t); }}
+          onMouseDown={(e) => e.preventDefault()}
+          className={`rounded-lg p-1.5 transition hover:scale-110 ${
+            t.starred ? 'text-amber-400 opacity-100' : 'text-slate-600 opacity-0 hover:text-slate-300 group-hover:opacity-100'
+          }`}
+          title="Star task"
+        >
+          <Star size={14} fill={t.starred ? 'currentColor' : 'none'} />
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 pb-32">
       {groups.map((g) => {
         const gCol = getColor(g.colorId);
         const collapsed = !!collapsedGroups[g.key];
@@ -123,143 +275,43 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
 
             {!collapsed && (
               <div className="space-y-1.5">
-                {g.items.map((t) => {
-                  const proj = t.projectId ? projectMap.get(t.projectId) : undefined;
-                  const col = getColor(t.color || proj?.color || 'slate');
-                  const prMeta = getPriorityMeta(t.priority);
-                  const prCol = getColor(prMeta.color);
-                  const stMeta = getStatusMeta(t.status);
-                  const due = formatDueLabel(t.dueDate);
-                  const stDone = t.subtasks.filter((s) => s.done).length;
-                  const isDone = t.status === 'done';
-                  const isSelected = selectedTaskId === t.id;
-
-                  return (
-                    <div
-                      key={t.id}
-                      onClick={() => onSelectTask(t.id)}
-                      className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-2.5 transition-all duration-150 ${
-                        isSelected
-                          ? 'bg-[#111827] shadow-lg'
-                          : 'border-slate-800/85 bg-[#0b0f19]/80 hover:border-slate-700 hover:bg-[#0f172a]/90'
-                      } ${isDone ? 'opacity-60' : ''}`}
-                      style={{
-                        borderColor: isSelected ? col.hex : undefined,
-                      }}
-                    >
-                      {/* Colored left spine */}
-                      <span
-                        className="absolute bottom-0 left-0 top-0 w-[3.5px]"
-                        style={{ backgroundColor: col.hex }}
-                      />
-
-                      <TaskCheckbox
-                        checked={isDone}
-                        color={isDone ? '#34d399' : col.hex}
-                        onChange={() => onToggleDone(t)}
-                      />
-
-                      {t.emoji && (
-                        <span className="font-emoji text-base leading-none">{t.emoji}</span>
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`truncate text-[13px] font-semibold transition-colors ${
-                              isDone ? 'text-slate-400 line-through' : 'text-slate-100'
-                            }`}
-                          >
-                            {t.title}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          {showProjectChip && (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
-                              style={{
-                                backgroundColor: proj ? getColor(proj.color).soft : 'rgba(15,23,42,0.7)',
-                                borderColor: proj ? getColor(proj.color).border : '#1e293b',
-                                color: proj ? getColor(proj.color).text : '#94a3b8',
-                              }}
-                            >
-                              {proj ? (
-                                <span className="font-emoji">{proj.emoji}</span>
-                              ) : (
-                                <Inbox size={10} />
-                              )}
-                              <span>{proj ? proj.name : 'Inbox'}</span>
-                            </span>
-                          )}
-
-                          {groupBy !== 'status' && (
-                            <span className="rounded-md border border-slate-800 bg-[#020617]/70 px-1.5 py-0.5 text-[10px] text-slate-400">
-                              {stMeta.label}
-                            </span>
-                          )}
-
-                          <span
-                            className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
-                            style={{ backgroundColor: prCol.soft, borderColor: prCol.border, color: prCol.text }}
-                          >
-                            <Flag size={9} />
-                            {prMeta.label}
-                          </span>
-
-                          {due && (
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); onPickDate(t); }}
-                              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition hover:brightness-110 ${
-                                due.tone === 'overdue'
-                                  ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
-                                  : due.tone === 'today'
-                                    ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
-                                    : 'border-slate-800 bg-[#020617]/70 text-slate-400'
-                              }`}
-                            >
-                              <CalendarDays size={9} />
-                              {due.text}
-                            </button>
-                          )}
-
-                          {t.subtasks.length > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-[#020617]/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                              <CheckSquare size={9} />
-                              {stDone}/{t.subtasks.length}
-                            </span>
-                          )}
-
-                          {t.tags.slice(0, 3).map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-md border border-slate-800/80 bg-[#020617]/60 px-1.5 py-0.5 text-[10px] text-slate-400"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onToggleStar(t); }}
-                        onMouseDown={(e) => e.preventDefault()}
-                        className={`rounded-lg p-1.5 transition hover:scale-110 ${
-                          t.starred ? 'text-amber-400 opacity-100' : 'text-slate-600 opacity-0 hover:text-slate-300 group-hover:opacity-100'
-                        }`}
-                        title="Star task"
-                      >
-                        <Star size={14} fill={t.starred ? 'currentColor' : 'none'} />
-                      </button>
-                    </div>
-                  );
-                })}
+                {g.items.map(renderTaskRow)}
               </div>
             )}
           </div>
         );
       })}
+
+      {!isCompletedView && completedTasks.length > 0 && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setCompletedExpanded((prev) => !prev)}
+            className="mb-2 flex items-center gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-slate-800/40"
+          >
+            {completedExpanded ? <ChevronDown size={14} className="text-slate-500" /> : <ChevronRight size={14} className="text-slate-500" />}
+            <span
+              className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+              style={{
+                backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                borderColor: 'rgba(16, 185, 129, 0.35)',
+                color: '#34d399',
+              }}
+            >
+              <span>Completed</span>
+            </span>
+            <span className="rounded-md bg-[#0b0f19] px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+              {completedTasks.length}
+            </span>
+          </button>
+
+          {completedExpanded && (
+            <div className="space-y-1.5">
+              {completedTasks.map(renderTaskRow)}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

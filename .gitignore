@@ -13,3 +13,7 @@ bin/
 # OS / editor
 .DS_Store
 *.log
+
+# Ignore the files and folder starting with an underscore
+_*
+_*/

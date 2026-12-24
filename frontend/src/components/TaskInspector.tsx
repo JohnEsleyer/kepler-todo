@@ -48,7 +48,7 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
 
   const proj = projects.find((p) => p.id === task.projectId);
   const col = getColor(task.color || proj?.color || 'indigo');
-  const due = formatDueLabel(task.dueDate);
+  const due = formatDueLabel(task.dueDate, task.dueTime);
   const stDone = task.subtasks.filter((s) => s.done).length;
   const stPct = task.subtasks.length ? Math.round((stDone / task.subtasks.length) * 100) : 0;
 
@@ -102,6 +102,18 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
             value={task.title}
             onChange={(e) => onUpdate({ title: e.target.value })}
             className="flex-1 resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-bold leading-snug text-white outline-none transition hover:bg-[#0b0f19] focus:border-slate-700 focus:bg-[#0b0f19]"
+          />
+        </div>
+
+        {/* Notes (directly below title) */}
+        <div>
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Notes</p>
+          <textarea
+            rows={4}
+            value={task.notes}
+            onChange={(e) => onUpdate({ notes: e.target.value })}
+            placeholder="Write details, context, or links..."
+            className="w-full resize-y rounded-xl border border-slate-800 bg-[#0b0f19] p-3 text-xs leading-relaxed text-slate-300 outline-none focus:border-indigo-500"
           />
         </div>
 
@@ -162,16 +174,60 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
           />
 
           <span className="font-semibold text-slate-500">Due Date</span>
-          <button
-            type="button"
-            onClick={onOpenCalendar}
-            className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 transition hover:border-indigo-500/60"
-          >
-            <span className="flex items-center gap-1.5">
-              <CalendarDays size={12} className="text-indigo-400" />
-              {due ? `${due.text} (${task.dueDate})` : task.dueDate ? task.dueDate : 'Pick date...'}
-            </span>
-          </button>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenCalendar}
+              className="flex min-w-0 flex-1 items-center justify-between rounded-lg border border-slate-800 bg-[#030712] px-2.5 py-1.5 text-xs text-slate-200 transition hover:border-indigo-500/60"
+            >
+              <span className="flex min-w-0 items-center gap-1.5 truncate">
+                <CalendarDays size={12} className="shrink-0 text-indigo-400" />
+                <span className="truncate">
+                  {due ? `${due.dateText} (${task.dueDate})` : task.dueDate ? task.dueDate : 'Pick date...'}
+                </span>
+              </span>
+            </button>
+            {task.dueDate && (
+              <button
+                type="button"
+                onClick={() => onUpdate({ dueDate: '', dueTime: '' })}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-[#030712] text-slate-500 transition hover:border-rose-500/40 hover:text-rose-300"
+                title="Clear due date"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+
+          {task.dueDate && (
+            <>
+              <span className="font-semibold text-slate-500">Time</span>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onUpdate({ dueTime: '' })}
+                  className={`shrink-0 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                    !task.dueTime
+                      ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200'
+                      : 'border-slate-800 bg-[#030712] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  Whole day
+                </button>
+                <input
+                  type="time"
+                  value={task.dueTime}
+                  onChange={(e) => onUpdate({ dueTime: e.target.value })}
+                  aria-label="Scheduled time of day"
+                  className={`min-w-0 flex-1 rounded-lg border px-2 py-1 font-mono text-[11px] outline-none transition ${
+                    task.dueTime
+                      ? 'border-indigo-500/50 bg-indigo-500/10 text-indigo-100 focus:border-indigo-400'
+                      : 'border-slate-800 bg-[#030712] text-slate-400 focus:border-indigo-500'
+                  }`}
+                />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Color override */}
@@ -298,18 +354,6 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
               <Plus size={14} />
             </button>
           </div>
-        </div>
-
-        {/* Notes */}
-        <div>
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Notes</p>
-          <textarea
-            rows={4}
-            value={task.notes}
-            onChange={(e) => onUpdate({ notes: e.target.value })}
-            placeholder="Write details, context, or links..."
-            className="w-full resize-y rounded-xl border border-slate-800 bg-[#0b0f19] p-3 text-xs leading-relaxed text-slate-300 outline-none focus:border-indigo-500"
-          />
         </div>
       </div>
 

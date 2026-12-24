@@ -32,7 +32,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
   const projectMap = new Map(projects.map((p) => [p.id, p]));
 
   return (
-    <div className="flex min-h-full items-start gap-4 overflow-x-auto pb-10">
+    <div className="flex min-h-full items-start gap-4 overflow-x-auto pb-28">
       {STATUS_META.map((st) => {
         const sCol = getColor(st.color);
         const items = tasks.filter((t) => t.status === st.id);
@@ -74,7 +74,7 @@ export const KanbanBoardView: React.FC<KanbanBoardViewProps> = ({
                 const col = getColor(t.color || proj?.color || 'slate');
                 const prMeta = getPriorityMeta(t.priority);
                 const prCol = getColor(prMeta.color);
-                const due = formatDueLabel(t.dueDate);
+                const due = formatDueLabel(t.dueDate, t.dueTime);
                 const isDone = t.status === 'done';
 
                 return (

@@ -143,7 +143,8 @@ html, body, #root {
   animation: check-ripple 420ms var(--ease-google) both;
 }
 
-/* Ensure date inputs stay dark */
-input[type="date"] {
+/* Ensure date and time inputs stay dark */
+input[type="date"],
+input[type="time"] {
   color-scheme: dark;
 }

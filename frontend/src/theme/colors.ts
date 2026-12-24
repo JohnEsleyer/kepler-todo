@@ -54,15 +54,43 @@ export function isoDateOffset(days = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function formatDueLabel(iso: string): { text: string; tone: 'overdue' | 'today' | 'normal' } | null {
+export function formatTimeLabel(hhmm?: string): string {
+  if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return '';
+  const [hStr, mStr] = hhmm.split(':');
+  const dt = new Date();
+  dt.setHours(Number(hStr), Number(mStr), 0, 0);
+  return dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+export function formatDueLabel(
+  iso: string,
+  time?: string
+): { text: string; dateText: string; timeText: string; tone: 'overdue' | 'today' | 'normal' } | null {
   if (!iso) return null;
   const today = isoDateOffset(0);
   const tomorrow = isoDateOffset(1);
   const yesterday = isoDateOffset(-1);
-  if (iso === today) return { text: 'Today', tone: 'today' };
-  if (iso === tomorrow) return { text: 'Tomorrow', tone: 'normal' };
-  if (iso === yesterday) return { text: 'Yesterday', tone: 'overdue' };
-  const dt = new Date(iso + 'T12:00:00');
-  const label = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return { text: label, tone: iso < today ? 'overdue' : 'normal' };
+  let dateText: string;
+  let tone: 'overdue' | 'today' | 'normal';
+  if (iso === today) {
+    dateText = 'Today';
+    tone = 'today';
+  } else if (iso === tomorrow) {
+    dateText = 'Tomorrow';
+    tone = 'normal';
+  } else if (iso === yesterday) {
+    dateText = 'Yesterday';
+    tone = 'overdue';
+  } else {
+    const dt = new Date(iso + 'T12:00:00');
+    dateText = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    tone = iso < today ? 'overdue' : 'normal';
+  }
+  const timeText = formatTimeLabel(time);
+  return {
+    text: timeText ? `${dateText} · ${timeText}` : dateText,
+    dateText,
+    timeText,
+    tone,
+  };
 }

@@ -117,6 +117,7 @@ func (s *TodoService) openAndMigrate() error {
 		status      TEXT NOT NULL DEFAULT 'todo',
 		priority    TEXT NOT NULL DEFAULT 'medium',
 		due_date    TEXT NOT NULL DEFAULT '',
+		due_time    TEXT NOT NULL DEFAULT '',
 		starred     INTEGER NOT NULL DEFAULT 0,
 		tags_json   TEXT NOT NULL DEFAULT '[]',
 		position    INTEGER NOT NULL DEFAULT 0,
@@ -141,9 +142,46 @@ func (s *TodoService) openAndMigrate() error {
 		_ = db.Close()
 		return err
 	}
+	if err := ensureColumn(db, "tasks", "due_time", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return err
+	}
 	_, _ = db.Exec(`INSERT OR IGNORE INTO settings(key, value) VALUES ('workspace_name', 'Kepler-Main')`)
 	s.db = db
 	return nil
+}
+
+func ensureColumn(db *sql.DB, table, column, definition string) error {
+	rows, err := db.Query(fmt.Sprintf(`PRAGMA table_info(%s);`, table))
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull int
+		var dflt sql.NullString
+		var pk int
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if strings.EqualFold(name, column) {
+			found = true
+			break
+		}
+	}
+	scanErr := rows.Err()
+	_ = rows.Close()
+	if scanErr != nil {
+		return scanErr
+	}
+	if found {
+		return nil
+	}
+	_, err = db.Exec(fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s;`, table, column, definition))
+	return err
 }
 
 func (s *TodoService) seedIfEmpty() error {
@@ -196,27 +234,28 @@ func (s *TodoService) seedIfEmpty() error {
 		status   string
 		priority string
 		due      string
+		dueTime  string
 		starred  int
 		tags     string
 		subtasks [][2]any
 	}{
-		{"t-1", &pKepler, "Optimize Lexical table paste performance", "Benchmark large markdown tables containing inline KaTeX formulas.", "", "", "in_progress", "urgent", today, 1, `["editor","perf"]`, [][2]any{{"Profile parseMarkdownToLexicalNodes", 1}, {"Avoid redundant TextNode transforms", 0}, {"Verify 25-row matrix table", 0}}},
-		{"t-2", &pKepler, "Add retry state on LAN transfer cancel", "Give clear feedback when the peer refuses a transfer.", "", "celestial", "todo", "high", tomorrow, 0, `["sync","ux"]`, nil},
-		{"t-3", &pKepler, "Clean up unused greetservice.go file", "", "", "", "done", "low", yesterday, 0, `["cleanup"]`, nil},
-		{"t-4", &pAndroid, "Wire double-tap block editing in Compose", "Follow markdown-blocks-spec section 6 strictly.", "", "", "in_progress", "high", today, 1, `["kotlin","ui"]`, [][2]any{{"Split markdown on blank lines", 1}, {"Focus full block on double tap", 1}, {"Test slash command sheet", 0}}},
-		{"t-5", &pAndroid, "Verify MediaScanner ignores book.cover", "", "", "", "review", "medium", in3Days, 0, `["qa"]`, nil},
-		{"t-6", &pTodo, "Polish circular checkbox spring animations", "Keep the click feel snappy with zero auto-scroll.", "🎨", "", "in_progress", "high", today, 1, `["design"]`, [][2]any{{"SVG stroke draw animation", 1}, {"Preserve scroll position", 1}}},
-		{"t-7", &pTodo, "Test desktop-to-desktop SQLite LAN transfer", "Verify atomic replacement and backup rollback.", "", "", "todo", "medium", tomorrow, 0, `["sqlite","sync"]`, nil},
-		{"t-8", &pStudy, "Derive infinite square well eigenstates", "Use \\braket macros inside chapter notes.", "📐", "", "todo", "medium", today, 0, `["physics","math"]`, nil},
-		{"t-9", &pLife, "Buy fresh coffee beans", "", "☕", "crimson", "todo", "medium", yesterday, 0, `["errand"]`, nil},
-		{"t-10", &pLife, "Evening 5km run around the park", "", "🏃", "", "todo", "low", tomorrow, 0, `["health"]`, nil},
-		{"t-11", nil, "Sketch recurring task schema for v1.1", "Quick capture waiting in Inbox.", "💡", "indigo", "todo", "low", "", 0, `["idea"]`, nil},
+		{"t-1", &pKepler, "Optimize Lexical table paste performance", "Benchmark large markdown tables containing inline KaTeX formulas.", "", "", "in_progress", "urgent", today, "10:00", 1, `["editor","perf"]`, [][2]any{{"Profile parseMarkdownToLexicalNodes", 1}, {"Avoid redundant TextNode transforms", 0}, {"Verify 25-row matrix table", 0}}},
+		{"t-2", &pKepler, "Add retry state on LAN transfer cancel", "Give clear feedback when the peer refuses a transfer.", "", "celestial", "todo", "high", tomorrow, "", 0, `["sync","ux"]`, nil},
+		{"t-3", &pKepler, "Clean up unused greetservice.go file", "", "", "", "done", "low", yesterday, "", 0, `["cleanup"]`, nil},
+		{"t-4", &pAndroid, "Wire double-tap block editing in Compose", "Follow markdown-blocks-spec section 6 strictly.", "", "", "in_progress", "high", today, "14:30", 1, `["kotlin","ui"]`, [][2]any{{"Split markdown on blank lines", 1}, {"Focus full block on double tap", 1}, {"Test slash command sheet", 0}}},
+		{"t-5", &pAndroid, "Verify MediaScanner ignores book.cover", "", "", "", "review", "medium", in3Days, "", 0, `["qa"]`, nil},
+		{"t-6", &pTodo, "Polish circular checkbox spring animations", "Keep the click feel snappy with zero auto-scroll.", "🎨", "", "in_progress", "high", today, "", 1, `["design"]`, [][2]any{{"SVG stroke draw animation", 1}, {"Preserve scroll position", 1}}},
+		{"t-7", &pTodo, "Test desktop-to-desktop SQLite LAN transfer", "Verify atomic replacement and backup rollback.", "", "", "todo", "medium", tomorrow, "", 0, `["sqlite","sync"]`, nil},
+		{"t-8", &pStudy, "Derive infinite square well eigenstates", "Use \\braket macros inside chapter notes.", "📐", "", "todo", "medium", today, "18:00", 0, `["physics","math"]`, nil},
+		{"t-9", &pLife, "Buy fresh coffee beans", "", "☕", "crimson", "todo", "medium", yesterday, "", 0, `["errand"]`, nil},
+		{"t-10", &pLife, "Evening 5km run around the park", "", "🏃", "", "todo", "low", tomorrow, "17:30", 0, `["health"]`, nil},
+		{"t-11", nil, "Sketch recurring task schema for v1.1", "Quick capture waiting in Inbox.", "💡", "indigo", "todo", "low", "", "", 0, `["idea"]`, nil},
 	}
 
 	for i, t := range tasks {
 		_, err := s.db.Exec(
-			`INSERT INTO tasks(id,project_id,title,notes,emoji,color,status,priority,due_date,starred,tags_json,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			t.id, t.proj, t.title, t.notes, t.emoji, t.color, t.status, t.priority, t.due, t.starred, t.tags, i, now-int64(i*60000), now,
+			`INSERT INTO tasks(id,project_id,title,notes,emoji,color,status,priority,due_date,due_time,starred,tags_json,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			t.id, t.proj, t.title, t.notes, t.emoji, t.color, t.status, t.priority, t.due, t.dueTime, t.starred, t.tags, i, now-int64(i*60000), now,
 		)
 		if err != nil {
 			return err
@@ -308,7 +347,7 @@ func (s *TodoService) GetSnapshot() (*WorkspaceSnapshot, error) {
 		subtasksByTask[st.TaskID] = append(subtasksByTask[st.TaskID], st)
 	}
 
-	tRows, err := s.db.Query(`SELECT id,project_id,title,notes,emoji,color,status,priority,due_date,starred,tags_json,position,created_at,updated_at FROM tasks ORDER BY position ASC, created_at DESC`)
+	tRows, err := s.db.Query(`SELECT id,project_id,title,notes,emoji,color,status,priority,due_date,due_time,starred,tags_json,position,created_at,updated_at FROM tasks ORDER BY position ASC, created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +359,7 @@ func (s *TodoService) GetSnapshot() (*WorkspaceSnapshot, error) {
 		var projID sql.NullString
 		var starred int
 		var tagsJSON string
-		if err := tRows.Scan(&t.ID, &projID, &t.Title, &t.Notes, &t.Emoji, &t.Color, &t.Status, &t.Priority, &t.DueDate, &starred, &tagsJSON, &t.Position, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		if err := tRows.Scan(&t.ID, &projID, &t.Title, &t.Notes, &t.Emoji, &t.Color, &t.Status, &t.Priority, &t.DueDate, &t.DueTime, &starred, &tagsJSON, &t.Position, &t.CreatedAt, &t.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if projID.Valid && projID.String != "" {
@@ -425,6 +464,11 @@ func (s *TodoService) SaveTask(in SaveTaskInput) (*Task, error) {
 	if in.Tags == nil {
 		in.Tags = []string{}
 	}
+	dueDate := strings.TrimSpace(in.DueDate)
+	dueTime := strings.TrimSpace(in.DueTime)
+	if dueDate == "" {
+		dueTime = ""
+	}
 	tagsBytes, _ := json.Marshal(in.Tags)
 
 	var projArg any
@@ -446,16 +490,16 @@ func (s *TodoService) SaveTask(in SaveTaskInput) (*Task, error) {
 		var minPos int
 		_ = s.db.QueryRow(`SELECT COALESCE(MIN(position), 0) FROM tasks`).Scan(&minPos)
 		_, err := s.db.Exec(
-			`INSERT INTO tasks(id,project_id,title,notes,emoji,color,status,priority,due_date,starred,tags_json,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, projArg, title, in.Notes, in.Emoji, in.Color, in.Status, in.Priority, in.DueDate, starred, string(tagsBytes), minPos-1, now, now,
+			`INSERT INTO tasks(id,project_id,title,notes,emoji,color,status,priority,due_date,due_time,starred,tags_json,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, projArg, title, in.Notes, in.Emoji, in.Color, in.Status, in.Priority, dueDate, dueTime, starred, string(tagsBytes), minPos-1, now, now,
 		)
 		if err != nil {
 			return nil, err
 		}
 	} else {
 		_, err := s.db.Exec(
-			`UPDATE tasks SET project_id=?, title=?, notes=?, emoji=?, color=?, status=?, priority=?, due_date=?, starred=?, tags_json=?, updated_at=? WHERE id=?`,
-			projArg, title, in.Notes, in.Emoji, in.Color, in.Status, in.Priority, in.DueDate, starred, string(tagsBytes), now, id,
+			`UPDATE tasks SET project_id=?, title=?, notes=?, emoji=?, color=?, status=?, priority=?, due_date=?, due_time=?, starred=?, tags_json=?, updated_at=? WHERE id=?`,
+			projArg, title, in.Notes, in.Emoji, in.Color, in.Status, in.Priority, dueDate, dueTime, starred, string(tagsBytes), now, id,
 		)
 		if err != nil {
 			return nil, err
@@ -471,8 +515,8 @@ func (s *TodoService) getTaskLocked(id string) (*Task, error) {
 	var starred int
 	var tagsJSON string
 	err := s.db.QueryRow(
-		`SELECT id,project_id,title,notes,emoji,color,status,priority,due_date,starred,tags_json,position,created_at,updated_at FROM tasks WHERE id=?`, id,
-	).Scan(&t.ID, &projID, &t.Title, &t.Notes, &t.Emoji, &t.Color, &t.Status, &t.Priority, &t.DueDate, &starred, &tagsJSON, &t.Position, &t.CreatedAt, &t.UpdatedAt)
+		`SELECT id,project_id,title,notes,emoji,color,status,priority,due_date,due_time,starred,tags_json,position,created_at,updated_at FROM tasks WHERE id=?`, id,
+	).Scan(&t.ID, &projID, &t.Title, &t.Notes, &t.Emoji, &t.Color, &t.Status, &t.Priority, &t.DueDate, &t.DueTime, &starred, &tagsJSON, &t.Position, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -529,8 +573,8 @@ func (s *TodoService) DuplicateTask(taskID string) (*Task, error) {
 		starred = 1
 	}
 	_, err = s.db.Exec(
-		`INSERT INTO tasks(id,project_id,title,notes,emoji,color,status,priority,due_date,starred,tags_json,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		newID, projArg, orig.Title+" (copy)", orig.Notes, orig.Emoji, orig.Color, orig.Status, orig.Priority, orig.DueDate, starred, string(tagsBytes), orig.Position-1, now, now,
+		`INSERT INTO tasks(id,project_id,title,notes,emoji,color,status,priority,due_date,due_time,starred,tags_json,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		newID, projArg, orig.Title+" (copy)", orig.Notes, orig.Emoji, orig.Color, orig.Status, orig.Priority, orig.DueDate, orig.DueTime, starred, string(tagsBytes), orig.Position-1, now, now,
 	)
 	if err != nil {
 		return nil, err

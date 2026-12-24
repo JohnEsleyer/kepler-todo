@@ -38,7 +38,7 @@ func main() {
 	todoService.SetApp(app)
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Kepler Todo",
+		Title:            "Todo",
 		Width:            1360,
 		Height:           860,
 		MinWidth:         480,

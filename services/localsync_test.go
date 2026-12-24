@@ -56,12 +56,12 @@ func TestTodoServiceCRUD(t *testing.T) {
 
 	task, err := svc.SaveTask(SaveTaskInput{
 		ProjectID: strPtr(proj.ID), Title: "Write tests", Notes: "n", Emoji: "✅",
-		Status: "todo", Priority: "high", DueDate: "2026-12-22", Starred: true, Tags: []string{"qa", "go"},
+		Status: "todo", Priority: "high", DueDate: "2026-12-22", DueTime: "09:30", Starred: true, Tags: []string{"qa", "go"},
 	})
 	if err != nil {
 		t.Fatalf("SaveTask: %v", err)
 	}
-	if task.ID == "" || len(task.Tags) != 2 || task.ProjectID == nil || *task.ProjectID != proj.ID {
+	if task.ID == "" || len(task.Tags) != 2 || task.ProjectID == nil || *task.ProjectID != proj.ID || task.DueTime != "09:30" {
 		t.Fatalf("unexpected task: %+v", task)
 	}
 
@@ -74,12 +74,12 @@ func TestTodoServiceCRUD(t *testing.T) {
 	}
 	updated, err := svc.SaveTask(SaveTaskInput{
 		ID: task.ID, ProjectID: task.ProjectID, Title: "Write more tests", Notes: "n2",
-		Status: "in_progress", Priority: "urgent", DueDate: "2026-12-23", Starred: false, Tags: []string{"qa"},
+		Status: "in_progress", Priority: "urgent", DueDate: "2026-12-23", DueTime: "14:45", Starred: false, Tags: []string{"qa"},
 	})
 	if err != nil {
 		t.Fatalf("SaveTask update: %v", err)
 	}
-	if updated.Title != "Write more tests" || updated.Status != "in_progress" || len(updated.Subtasks) != 1 || !updated.Subtasks[0].Done {
+	if updated.Title != "Write more tests" || updated.Status != "in_progress" || updated.DueTime != "14:45" || len(updated.Subtasks) != 1 || !updated.Subtasks[0].Done {
 		t.Fatalf("update not persisted: %+v", updated)
 	}
 
@@ -87,8 +87,19 @@ func TestTodoServiceCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DuplicateTask: %v", err)
 	}
-	if dup.ID == task.ID || len(dup.Subtasks) != 1 || dup.Title != "Write more tests (copy)" {
+	if dup.ID == task.ID || len(dup.Subtasks) != 1 || dup.Title != "Write more tests (copy)" || dup.DueTime != "14:45" {
 		t.Fatalf("unexpected duplicate: %+v", dup)
+	}
+
+	cleared, err := svc.SaveTask(SaveTaskInput{
+		ID: dup.ID, ProjectID: dup.ProjectID, Title: dup.Title,
+		Status: dup.Status, Priority: dup.Priority, DueDate: "", DueTime: "14:45", Tags: dup.Tags,
+	})
+	if err != nil {
+		t.Fatalf("SaveTask clear date: %v", err)
+	}
+	if cleared.DueDate != "" || cleared.DueTime != "" {
+		t.Fatalf("clearing dueDate should clear dueTime, got %q / %q", cleared.DueDate, cleared.DueTime)
 	}
 
 	if err := svc.DeleteProject(proj.ID); err != nil {

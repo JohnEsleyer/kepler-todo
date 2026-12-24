@@ -30,6 +30,7 @@ type Task struct {
 	Status    string    `json:"status"`   // backlog | todo | in_progress | review | done
 	Priority  string    `json:"priority"` // urgent | high | medium | low
 	DueDate   string    `json:"dueDate"`  // YYYY-MM-DD or ""
+	DueTime   string    `json:"dueTime"`  // HH:MM (24h) or "" for whole day
 	Starred   bool      `json:"starred"`
 	Tags      []string  `json:"tags"`
 	Position  int       `json:"position"`
@@ -64,6 +65,7 @@ type SaveTaskInput struct {
 	Status    string   `json:"status"`
 	Priority  string   `json:"priority"`
 	DueDate   string   `json:"dueDate"`
+	DueTime   string   `json:"dueTime"`
 	Starred   bool     `json:"starred"`
 	Tags      []string `json:"tags"`
 }
