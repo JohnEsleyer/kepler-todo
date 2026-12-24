@@ -4,12 +4,55 @@ A simple, colorful, multi-project desktop task manager built with **Wails v3**, 
 
 ## Features
 
-- Multi-project tasks with priorities, due dates, tags, notes, subtasks, starring, and drag-free progress tracking
-- Collapsible `<` sidebar; below `900px` wide it becomes a floating drawer that closes when the open area is clicked
-- Custom full-screen / full-right-screen calendar for browsing dates and choosing due dates
+- Multi-project tasks with priorities, due dates, optional time of day (or whole day), tags, notes, subtasks, starring, and drag-free progress tracking
+- Hovering quick-add bar with inline `$Project:` and `#Tag:` prefix parsing (e.g. `$ProjectA: #Authentication: Fix login`) and live preview chips
+- Collapsible `<` sidebar with vibrant task counts; below `900px` wide it becomes a floating drawer that closes when the open area is clicked
+- Custom full-screen / full-right-screen calendar for browsing dates and choosing due dates & times
 - Spring-animated custom SVG task checkboxes; toggling a task never auto-scrolls or hijacks scroll position
 - LAN transfer between Kepler Todo devices (UDP discovery + HTTP snapshot replacement) with an approval dialog before replacing local data
 - Local-only storage: nothing leaves the machine unless you explicitly transfer it
+
+## Quick-Add Syntax (Projects & Tags)
+
+The floating quick-add bar at the bottom of any task view parses **leading colon-delimited (`:`) directives** before the task title so you can assign a project and attach tags without touching the mouse or leaving your current view.
+
+### Syntax
+
+| Prefix | Meaning | Format |
+| :--- | :--- | :--- |
+| `$` | **Project** | `$<ProjectName>: <Title>` |
+| `#` | **Tag** | `#<TagName>: <Title>` |
+| Combined | **Project + Tags** | `$<ProjectName>: #<Tag1>: #<Tag2>: <Title>` |
+
+Directives can appear in **any order** and can be chained freely as long as they appear at the beginning of the input and end with `:`.
+
+### Examples
+
+| You type | Project assigned | Tags added | Saved task title |
+| :--- | :--- | :--- | :--- |
+| `$ProjectA: Ship release notes` | `ProjectA` | *(none)* | `Ship release notes` |
+| `#Authentication: Rotate JWT keys` | *(current view)* | `authentication` | `Rotate JWT keys` |
+| `$ProjectA: #Authentication: Add OAuth callback` | `ProjectA` | `authentication` | `Add OAuth callback` |
+| `#Authentication: $ProjectA: Add OAuth callback` | `ProjectA` | `authentication` | `Add OAuth callback` |
+| `$Kepler Notes: #editor: #perf: Profile paste` | `Kepler Notes` | `editor`, `perf` | `Profile paste` |
+| `$kepler-notes: #Sync: Retry on cancel` | `Kepler Notes` | `sync` | `Retry on cancel` |
+| `$Inbox: Capture quick idea` | `Inbox` (no project) | *(none)* | `Capture quick idea` |
+| `$Personal: Call vet at 3:30 PM` | `Personal` | *(none)* | `Call vet at 3:30 PM` |
+| `$100: Monthly coffee budget` | *(current view)* | *(none)* | `$100: Monthly coffee budget` |
+
+### Parsing Rules & Edge Cases
+
+- **Delimiter is `:`** — Parsing only inspects leading segments that start with `$` or `#` and contain `:`. As soon as a segment is not a recognized directive, parsing stops and the entire remainder becomes the task title (so URLs like `https://...` and times like `3:30 PM` stay intact).
+- **Project matching order**:
+  1. **Exact case-insensitive match** against existing project names (e.g. `$kepler notes:` → `Kepler Notes`).
+  2. **Unique normalized match** ignoring spaces, hyphens, and underscores (e.g. `$ProjectA:` → `Project A`, `$kepler-notes:` → `Kepler Notes`). If two projects normalize to the same key, neither is guessed.
+- **Built-in `$Inbox:`** — Routes the task to Inbox (clearing any project assignment even when adding from inside a project view), unless you literally have a project named `Inbox`.
+- **Single project directive** — Only the first `$Project:` directive is consumed.
+- **Unknown project names** — If a `$Name:` prefix contains letters and matches no existing project, Kepler Todo shows an amber inline warning pill (`No project matched "$Name"`), keeps the prefix verbatim in the title, and alerts you with a toast upon submitting so nothing is silently discarded.
+- **Currency amounts are safe** — Leading `$` prefixes without letters (such as `$100: coffee budget`) are ignored by the parser and kept untouched as part of the task title.
+- **Tag normalization** — Tags are trimmed, lowercased, stripped of leading `#`, and spaces are converted to `-` (e.g. `#User Auth:` → `user-auth`). Duplicate tags are automatically removed, and when adding from a `#tag` view the active view's tag is merged in.
+- **Empty titles are blocked** — Typing only directives (e.g. `$ProjectA: `) keeps the `Add` button disabled until you enter a title.
+- **Live preview & confirmation** — As you type, matching project and tag pills appear right above the floating quick-add bar. Submitting with parsed directives shows a confirmation toast summarizing the assigned project and tags.
 
 ## Requirements
 

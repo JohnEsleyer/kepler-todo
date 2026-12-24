@@ -45,6 +45,7 @@ import {
   WorkspaceSnapshot,
 } from './types/todo';
 import { getColor, isoDateOffset } from './theme/colors';
+import { parseQuickAddInput } from './utils/quickAdd';
 
 type GroupBy = 'status' | 'project' | 'priority' | 'due' | 'none';
 type ViewMode = 'list' | 'board';
@@ -203,6 +204,15 @@ const TodoApp: React.FC = () => {
   const [quickAddTime, setQuickAddTime] = useState('');
   const [showQuickTime, setShowQuickTime] = useState(false);
   const quickAddRef = useRef<HTMLInputElement>(null);
+  const quickAddParsed = useMemo(
+    () => parseQuickAddInput(quickAddText, projects),
+    [quickAddText, projects]
+  );
+  const showQuickAddPreview =
+    !!quickAddParsed.matchedProject ||
+    quickAddParsed.explicitInbox ||
+    quickAddParsed.tags.length > 0 ||
+    !!quickAddParsed.unknownProject;
 
   // ------------------------------------------------------- Scroll handling
   const scrollRef = useRef<HTMLElement>(null);
@@ -630,28 +640,53 @@ const TodoApp: React.FC = () => {
 
   // -------------------------------------------------------------- Quick add
   const submitQuickAdd = useCallback(async () => {
-    const title = quickAddText.trim();
-    if (!title) return;
+    const parsed = parseQuickAddInput(quickAddText, projects);
+    if (!parsed.title) return;
+
+    const projectId = parsed.matchedProject
+      ? parsed.matchedProject.id
+      : parsed.explicitInbox
+        ? null
+        : currentProjectId();
+
     const extras: {
       projectId: string | null;
       dueDate?: string;
       dueTime?: string;
       starred?: boolean;
       tags?: string[];
-    } = { projectId: currentProjectId() };
+    } = { projectId };
 
     if (activeView === 'today') extras.dueDate = quickAddDue || isoDateOffset(0);
     else if (quickAddDue) extras.dueDate = quickAddDue;
     if (extras.dueDate && quickAddTime) extras.dueTime = quickAddTime;
     if (activeView === 'starred') extras.starred = true;
-    if (activeView.startsWith('tag:')) extras.tags = [activeView.slice(4)];
+
+    const mergedTags = [...parsed.tags];
+    if (activeView.startsWith('tag:')) {
+      const viewTag = activeView.slice(4);
+      if (!mergedTags.includes(viewTag)) mergedTags.push(viewTag);
+    }
+    if (mergedTags.length > 0) extras.tags = mergedTags;
 
     setQuickAddText('');
     setQuickAddDue('');
     setQuickAddTime('');
     setShowQuickTime(false);
-    await createTask({ title, ...extras });
-  }, [activeView, createTask, currentProjectId, quickAddDue, quickAddText, quickAddTime]);
+
+    const created = await createTask({ title: parsed.title, ...extras });
+    if (!created) return;
+
+    if (parsed.unknownProject) {
+      notify(`No project matched "$${parsed.unknownProject}" — kept in title`, 'error');
+    } else if (parsed.hasTokens) {
+      const parts: string[] = [];
+      if (parsed.matchedProject) parts.push(`Assigned to "${parsed.matchedProject.name}"`);
+      else if (parsed.explicitInbox) parts.push('Assigned to Inbox');
+      if (parsed.tags.length > 0) parts.push(parsed.tags.map((t) => `#${t}`).join(' '));
+      notify(parts.join(' · '));
+    }
+  }, [activeView, createTask, currentProjectId, notify, projects, quickAddDue, quickAddText, quickAddTime]);
 
   const handleNewTask = useCallback(() => {
     const wantsQuickAdd = activeView !== 'projects' && activeView !== 'upcoming';
@@ -889,14 +924,14 @@ const TodoApp: React.FC = () => {
   const isTaskView = activeView !== 'projects' && activeView !== 'upcoming';
   const listBoardVisible = activeView !== 'projects' && activeView !== 'upcoming';
   const quickAddPlaceholder = activeView.startsWith('proj:')
-    ? `Add a task to ${viewMeta.title}...`
+    ? `Add a task to ${viewMeta.title}... ($Project: #tag:)`
     : activeView === 'today'
-      ? 'Add a task for today...'
+      ? 'Add a task for today... ($Project: #tag:)'
       : activeView === 'inbox'
-        ? 'Add a task to Inbox...'
+        ? 'Add a task to Inbox... ($Project: #tag:)'
         : activeView.startsWith('tag:')
-          ? `Add a task tagged #${activeView.slice(4)}...`
-          : 'Add a task...';
+          ? `Add a task tagged #${activeView.slice(4)}... ($Project: #tag:)`
+          : 'Add a task... ($Project: #tag:)';
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-[#030712] text-slate-100">
@@ -1136,7 +1171,45 @@ const TodoApp: React.FC = () => {
 
             {/* Fixed hovering quick add bar */}
             {isTaskView && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center bg-gradient-to-t from-[#030712] via-[#030712]/75 to-transparent px-4 pb-4 pt-6 sm:px-6">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 bg-gradient-to-t from-[#030712] via-[#030712]/75 to-transparent px-4 pb-4 pt-6 sm:px-6">
+                {showQuickAddPreview && (
+                  <div className="pointer-events-auto flex w-full max-w-3xl flex-wrap items-center gap-1.5 px-1">
+                    {quickAddParsed.matchedProject && (() => {
+                      const p = quickAddParsed.matchedProject;
+                      const col = getColor(p.color);
+                      return (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold shadow-sm backdrop-blur-md"
+                          style={{ backgroundColor: col.soft, borderColor: col.border, color: col.text }}
+                        >
+                          {p.emoji ? <span className="font-emoji">{p.emoji}</span> : <FolderKanban size={10} />}
+                          <span>{p.name}</span>
+                        </span>
+                      );
+                    })()}
+                    {quickAddParsed.explicitInbox && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-600/70 bg-slate-800/80 px-2 py-0.5 text-[10.5px] font-semibold text-slate-200 backdrop-blur-md">
+                        <Inbox size={10} />
+                        <span>Inbox</span>
+                      </span>
+                    )}
+                    {quickAddParsed.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center gap-1 rounded-full border border-purple-500/45 bg-purple-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-purple-200 backdrop-blur-md"
+                      >
+                        <Tag size={9} />
+                        <span>{tag}</span>
+                      </span>
+                    ))}
+                    {quickAddParsed.unknownProject && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-200 backdrop-blur-md">
+                        <AlertCircle size={10} />
+                        <span>No project matched “${quickAddParsed.unknownProject}”</span>
+                      </span>
+                    )}
+                  </div>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -1234,7 +1307,7 @@ const TodoApp: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={!quickAddText.trim()}
+                    disabled={!quickAddParsed.title}
                     className="shrink-0 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-[11.5px] font-semibold text-white transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     Add
