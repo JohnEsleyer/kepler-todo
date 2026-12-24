@@ -60,7 +60,7 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
   };
 
   return (
-    <aside className="animate-slide-right flex h-full w-full max-w-[380px] shrink-0 flex-col border-l border-slate-800 bg-[#070b14] max-lg:fixed max-lg:bottom-0 max-lg:right-0 max-lg:top-11 max-lg:z-30 max-lg:shadow-2xl max-lg:shadow-black/85">
+    <aside className="animate-slide-right flex w-full max-w-[380px] shrink-0 flex-col border-l border-slate-800 bg-[#070b14] lg:h-full max-lg:fixed max-lg:bottom-0 max-lg:right-0 max-lg:top-11 max-lg:z-30 max-lg:shadow-2xl max-lg:shadow-black/85">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-800 bg-[#060913] px-4">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: col.hex }} />
@@ -86,7 +86,7 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {/* Title + optional emoji */}
         <div className="flex items-start gap-2.5">
           <button
