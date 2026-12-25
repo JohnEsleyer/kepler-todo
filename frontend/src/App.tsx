@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { CalendarPanel } from './components/CalendarPanel';
+import { CalendarView } from './components/CalendarView';
 import { TaskListView } from './components/TaskListView';
 import { KanbanBoardView } from './components/KanbanBoardView';
 import { ProjectsGridView } from './components/ProjectsGridView';
@@ -1103,27 +1104,21 @@ const TodoApp: React.FC = () => {
               className={`min-w-0 flex-1 ${activeView === 'upcoming' ? 'overflow-hidden' : 'overflow-y-auto'}`}
             >
               {activeView === 'upcoming' ? (
-                <CalendarPanel
-                  isOpen
-                  fullScreen={false}
-                  onToggleFullScreen={() =>
-                    setCalendar({
-                      open: true,
-                      fullScreen: true,
-                      mode: 'browse',
-                      date: browseDate,
-                      time: '',
-                      taskId: null,
-                      overlay: true,
-                    })
-                  }
+                <CalendarView
                   selectedDate={browseDate}
-                  mode="browse"
                   projects={projects}
                   tasks={tasks}
+                  search={search}
+                  selectedTaskId={selectedTaskId}
+                  collapsedGroups={collapsedGroups}
                   onSelectDate={setBrowseDate}
-                  onSelectTask={(id) => setSelectedTaskId(id)}
-                  onQuickAddOnDate={handleQuickAddOnDate}
+                  onSelectTask={setSelectedTaskId}
+                  onToggleDone={toggleDone}
+                  onToggleStar={toggleStar}
+                  onToggleGroup={toggleGroup}
+                  onPickDate={openDatePicker}
+                  onCreateTask={createTask}
+                  onNotify={notify}
                 />
               ) : (
                 <div key={activeView} className="animate-view-enter mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
@@ -1335,23 +1330,43 @@ const TodoApp: React.FC = () => {
         </div>
       </main>
 
-      {/* Calendar overlay: full right screen by default, toggleable to full screen */}
-      {calendar?.open && calendar.overlay && (
+      {/* Calendar overlay: Google Calendar split view for browsing, month/time picker for tasks */}
+      {calendar?.open && calendar.overlay && calendar.mode === 'browse' && (
+        <CalendarView
+          isOverlay
+          fullScreen={calendar.fullScreen}
+          onToggleFullScreen={() =>
+            setCalendar((cur) => (cur ? { ...cur, fullScreen: !cur.fullScreen } : cur))
+          }
+          onClose={() => setCalendar(null)}
+          selectedDate={browseDate}
+          projects={projects}
+          tasks={tasks}
+          search={search}
+          selectedTaskId={selectedTaskId}
+          collapsedGroups={collapsedGroups}
+          onSelectDate={setBrowseDate}
+          onSelectTask={(id) => setSelectedTaskId(id)}
+          onToggleDone={toggleDone}
+          onToggleStar={toggleStar}
+          onToggleGroup={toggleGroup}
+          onPickDate={openDatePicker}
+          onCreateTask={createTask}
+          onNotify={notify}
+        />
+      )}
+      {calendar?.open && calendar.overlay && calendar.mode === 'pick' && (
         <CalendarPanel
           isOpen
           fullScreen={calendar.fullScreen}
-          onToggleFullScreen={() => setCalendar((cur) => (cur ? { ...cur, fullScreen: !cur.fullScreen } : cur))}
+          onToggleFullScreen={() =>
+            setCalendar((cur) => (cur ? { ...cur, fullScreen: !cur.fullScreen } : cur))
+          }
           onClose={() => setCalendar(null)}
           selectedDate={calendar.date}
           selectedTime={calendar.time}
-          mode={calendar.mode}
-          pickerTitle={
-            calendar.mode === 'pick'
-              ? calendarTask
-                ? `Pick schedule · ${calendarTask.title}`
-                : 'Pick schedule'
-              : 'Schedule Calendar'
-          }
+          mode="pick"
+          pickerTitle={calendarTask ? `Pick schedule · ${calendarTask.title}` : 'Pick schedule'}
           projects={projects}
           tasks={tasks}
           onSelectDate={handleCalendarSelectDate}

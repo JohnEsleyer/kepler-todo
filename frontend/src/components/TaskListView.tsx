@@ -15,7 +15,7 @@ import { TaskCheckbox } from './ui/TaskCheckbox';
 interface TaskListViewProps {
   tasks: Task[];
   projects: Project[];
-  groupBy: 'status' | 'project' | 'priority' | 'due' | 'none';
+  groupBy: 'status' | 'project' | 'priority' | 'due' | 'time' | 'none';
   activeView: string;
   selectedTaskId: string | null;
   collapsedGroups: Record<string, boolean>;
@@ -89,6 +89,21 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
       .filter((g) => g.items.length > 0);
     const inbox = activeTasks.filter((t) => !t.projectId);
     if (inbox.length > 0) groups.push({ key: 'pj-inbox', label: 'Inbox', colorId: 'slate', items: inbox });
+  } else if (groupBy === 'time') {
+    const today = isoDateOffset(0);
+    const bySchedule = (a: Task, b: Task) => {
+      if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+      const at = a.dueTime || '';
+      const bt = b.dueTime || '';
+      if (!at && bt) return -1;
+      if (at && !bt) return 1;
+      return at.localeCompare(bt);
+    };
+    groups = [
+      { key: 'tm-over',  label: 'Overdue',   colorId: 'crimson', items: activeTasks.filter((t) => t.dueDate && t.dueDate < today).sort(bySchedule) },
+      { key: 'tm-sched', label: 'Scheduled', colorId: 'teal',    items: activeTasks.filter((t) => (!t.dueDate || t.dueDate >= today) && !!t.dueTime).sort(bySchedule) },
+      { key: 'tm-all',   label: 'Whole Day', colorId: 'solar',   items: activeTasks.filter((t) => (!t.dueDate || t.dueDate >= today) && !t.dueTime).sort(bySchedule) },
+    ].filter((g) => g.items.length > 0);
   } else {
     const today = isoDateOffset(0);
     const bySchedule = (a: Task, b: Task) => {
@@ -123,6 +138,7 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
     return (
       <div
         key={t.id}
+        data-task-row={t.id}
         onClick={() => onSelectTask(t.id)}
         className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-2.5 transition-all duration-150 ${
           isSelected
