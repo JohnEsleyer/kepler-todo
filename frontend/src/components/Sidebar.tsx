@@ -13,7 +13,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { Project, Task } from '../types/todo';
-import { getColor, isoDateOffset } from '../theme/colors';
+import { getColor, getTagColor, isoDateOffset } from '../theme/colors';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -238,26 +238,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div>
             <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Tags</p>
             <div className="flex flex-wrap gap-1.5 px-1.5">
-              {topTags.map(([tag, count], i) => {
-                const col = getColor(['indigo', 'celestial', 'quantum', 'emerald', 'solar', 'nebula'][i % 6]);
+              {topTags.map(([tag, count]) => {
+                const tc = getTagColor(tag);
                 const active = activeView === `tag:${tag}`;
                 return (
                   <button
                     key={tag}
                     type="button"
                     onClick={() => handleSelect(`tag:${tag}`)}
-                    className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition hover:brightness-110"
+                    className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition hover:brightness-110"
                     style={{
-                      backgroundColor: active ? col.soft : 'rgba(11,15,25,0.8)',
-                      borderColor: active ? col.border : '#1e293b',
-                      color: active ? col.text : '#94a3b8',
+                      backgroundColor: active ? tc.activeBg : tc.bg,
+                      borderColor: tc.border,
+                      color: tc.text,
+                      boxShadow: active
+                        ? `0 0 12px ${tc.glow}, inset 0 0 0 1px ${tc.glow}`
+                        : `inset 0 0 0 1px ${tc.glow}`,
                     }}
                   >
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: col.hex }} />
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tc.hex }} />
                     <span>{tag}</span>
                     <span
-                      className="rounded bg-black/30 px-1 py-0.5 font-mono text-[10px] font-bold leading-none"
-                      style={{ color: active ? '#ffffff' : col.text }}
+                      className="rounded bg-black/35 px-1 py-0.5 font-mono text-[10px] font-bold leading-none"
+                      style={{ color: tc.text }}
                     >
                       {count}
                     </span>

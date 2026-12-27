@@ -9,7 +9,7 @@ import {
   Star,
 } from 'lucide-react';
 import { Project, Task } from '../types/todo';
-import { formatDueLabel, getColor, getPriorityMeta, getStatusMeta, isoDateOffset, PRIORITY_META, STATUS_META } from '../theme/colors';
+import { formatDueLabel, getColor, getPriorityMeta, getStatusMeta, getTagColor, isoDateOffset, PRIORITY_META, STATUS_META } from '../theme/colors';
 import { TaskCheckbox } from './ui/TaskCheckbox';
 
 interface TaskListViewProps {
@@ -237,14 +237,23 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
               </span>
             )}
 
-            {t.tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md border border-slate-800/80 bg-[#020617]/60 px-1.5 py-0.5 text-[10px] text-slate-400"
-              >
-                #{tag}
-              </span>
-            ))}
+            {t.tags.slice(0, 3).map((tag) => {
+              const tc = getTagColor(tag);
+              return (
+                <span
+                  key={tag}
+                  className="rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                  style={{
+                    backgroundColor: tc.bg,
+                    borderColor: tc.border,
+                    color: tc.text,
+                    boxShadow: `inset 0 0 0 1px ${tc.glow}`,
+                  }}
+                >
+                  #{tag}
+                </span>
+              );
+            })}
           </div>
         </div>
 

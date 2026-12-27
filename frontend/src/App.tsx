@@ -45,7 +45,7 @@ import {
   TaskStatus,
   WorkspaceSnapshot,
 } from './types/todo';
-import { getColor, isoDateOffset } from './theme/colors';
+import { getColor, getTagColor, isoDateOffset } from './theme/colors';
 import { parseQuickAddInput } from './utils/quickAdd';
 
 type GroupBy = 'status' | 'project' | 'priority' | 'due' | 'none';
@@ -1188,15 +1188,24 @@ const TodoApp: React.FC = () => {
                         <span>Inbox</span>
                       </span>
                     )}
-                    {quickAddParsed.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1 rounded-full border border-purple-500/45 bg-purple-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-purple-200 backdrop-blur-md"
-                      >
-                        <Tag size={9} />
-                        <span>{tag}</span>
-                      </span>
-                    ))}
+                    {quickAddParsed.tags.map((tag) => {
+                      const tc = getTagColor(tag);
+                      return (
+                        <span
+                          key={tag}
+                          className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold backdrop-blur-md"
+                          style={{
+                            backgroundColor: tc.bg,
+                            borderColor: tc.border,
+                            color: tc.text,
+                            boxShadow: `0 0 8px ${tc.glow}, inset 0 0 0 1px ${tc.glow}`,
+                          }}
+                        >
+                          <Tag size={9} />
+                          <span>{tag}</span>
+                        </span>
+                      );
+                    })}
                     {quickAddParsed.unknownProject && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-200 backdrop-blur-md">
                         <AlertCircle size={10} />

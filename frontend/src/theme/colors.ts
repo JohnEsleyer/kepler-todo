@@ -26,6 +26,37 @@ export const COLOR_PRESETS: ColorPreset[] = [
 export const getColor = (id?: string): ColorPreset =>
   COLOR_PRESETS.find((c) => c.id === id) || COLOR_PRESETS[0];
 
+export interface TagColor {
+  hex: string;
+  bg: string;
+  activeBg: string;
+  border: string;
+  text: string;
+  glow: string;
+}
+
+const TAG_PALETTE: TagColor[] = [
+  { hex: '#818cf8', bg: 'rgba(99, 102, 241, 0.24)',  activeBg: 'rgba(99, 102, 241, 0.38)',  border: 'rgba(129, 140, 248, 0.85)', text: '#e0e7ff', glow: 'rgba(99, 102, 241, 0.35)' },
+  { hex: '#38bdf8', bg: 'rgba(14, 165, 233, 0.24)', activeBg: 'rgba(14, 165, 233, 0.38)', border: 'rgba(56, 189, 248, 0.85)',  text: '#e0f2fe', glow: 'rgba(14, 165, 233, 0.35)' },
+  { hex: '#c084fc', bg: 'rgba(168, 85, 247, 0.24)', activeBg: 'rgba(168, 85, 247, 0.38)', border: 'rgba(192, 132, 252, 0.85)', text: '#f3e8ff', glow: 'rgba(168, 85, 247, 0.35)' },
+  { hex: '#34d399', bg: 'rgba(16, 185, 129, 0.24)', activeBg: 'rgba(16, 185, 129, 0.38)', border: 'rgba(52, 211, 153, 0.85)',  text: '#d1fae5', glow: 'rgba(16, 185, 129, 0.35)' },
+  { hex: '#fbbf24', bg: 'rgba(245, 158, 11, 0.24)', activeBg: 'rgba(245, 158, 11, 0.38)', border: 'rgba(251, 191, 36, 0.85)',  text: '#fef3c7', glow: 'rgba(245, 158, 11, 0.35)' },
+  { hex: '#f472b6', bg: 'rgba(236, 72, 153, 0.24)', activeBg: 'rgba(236, 72, 153, 0.38)', border: 'rgba(244, 114, 182, 0.85)', text: '#fce7f3', glow: 'rgba(236, 72, 153, 0.35)' },
+  { hex: '#fb7185', bg: 'rgba(244, 63, 94, 0.24)',  activeBg: 'rgba(244, 63, 94, 0.38)',  border: 'rgba(251, 113, 133, 0.85)', text: '#ffe4e6', glow: 'rgba(244, 63, 94, 0.35)' },
+  { hex: '#2dd4bf', bg: 'rgba(20, 184, 166, 0.24)', activeBg: 'rgba(20, 184, 166, 0.38)', border: 'rgba(45, 212, 191, 0.85)',  text: '#ccfbf1', glow: 'rgba(20, 184, 166, 0.35)' },
+  { hex: '#fb923c', bg: 'rgba(249, 115, 22, 0.24)', activeBg: 'rgba(249, 115, 22, 0.38)', border: 'rgba(251, 146, 60, 0.85)',  text: '#ffedd5', glow: 'rgba(249, 115, 22, 0.35)' },
+  { hex: '#a3e635', bg: 'rgba(132, 204, 22, 0.22)', activeBg: 'rgba(132, 204, 22, 0.36)', border: 'rgba(163, 230, 53, 0.85)',  text: '#ecfccb', glow: 'rgba(132, 204, 22, 0.32)' },
+];
+
+export const getTagColor = (tag: string): TagColor => {
+  const normalized = tag.trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) | 0;
+  }
+  return TAG_PALETTE[Math.abs(hash) % TAG_PALETTE.length];
+};
+
 export const STATUS_META: Array<{ id: TaskStatus; label: string; color: string }> = [
   { id: 'backlog',     label: 'Backlog',     color: 'slate' },
   { id: 'todo',        label: 'To Do',       color: 'celestial' },

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { Project, Task, TaskPriority, TaskStatus } from '../types/todo';
-import { COLOR_PRESETS, formatDueLabel, getColor, PRIORITY_META, STATUS_META } from '../theme/colors';
+import { COLOR_PRESETS, formatDueLabel, getColor, getTagColor, PRIORITY_META, STATUS_META } from '../theme/colors';
 import { TaskCheckbox } from './ui/TaskCheckbox';
 import { Dropdown } from './ui/Dropdown';
 
@@ -268,21 +268,31 @@ export const TaskInspector: React.FC<TaskInspectorProps> = ({
         <div>
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Tags</p>
           <div className="flex flex-wrap items-center gap-1.5">
-            {task.tags.map((tag) => (
-              <span
-                key={tag}
-                className="flex items-center gap-1 rounded-full border border-indigo-500/35 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200"
-              >
-                #{tag}
-                <button
-                  type="button"
-                  onClick={() => onUpdate({ tags: task.tags.filter((x) => x !== tag) })}
-                  className="opacity-60 hover:opacity-100"
+            {task.tags.map((tag) => {
+              const tc = getTagColor(tag);
+              return (
+                <span
+                  key={tag}
+                  className="flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: tc.bg,
+                    borderColor: tc.border,
+                    color: tc.text,
+                    boxShadow: `0 0 10px ${tc.glow}, inset 0 0 0 1px ${tc.glow}`,
+                  }}
                 >
-                  <X size={10} />
-                </button>
-              </span>
-            ))}
+                  #{tag}
+                  <button
+                    type="button"
+                    onClick={() => onUpdate({ tags: task.tags.filter((x) => x !== tag) })}
+                    className="opacity-70 transition hover:opacity-100"
+                    style={{ color: tc.text }}
+                  >
+                    <X size={10} />
+                  </button>
+                </span>
+              );
+            })}
             <input
               value={newTag}
               onChange={(e) => setNewTag(e.target.value)}
