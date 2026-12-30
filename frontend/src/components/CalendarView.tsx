@@ -43,6 +43,7 @@ interface CalendarViewProps {
   onToggleStar: (task: Task) => void;
   onToggleGroup: (key: string) => void;
   onPickDate: (task: Task) => void;
+  onDeleteCompleted?: (tasks: Task[]) => void;
   onCreateTask: (opts: {
     title: string;
     projectId: string | null;
@@ -175,6 +176,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onToggleStar,
   onToggleGroup,
   onPickDate,
+  onDeleteCompleted,
   onCreateTask,
   onNotify,
 }) => {
@@ -996,6 +998,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 onToggleDone={handleToggleDoneSafe}
                 onToggleStar={onToggleStar}
                 onPickDate={onPickDate}
+                onDeleteCompleted={onDeleteCompleted}
               />
             </div>
           </div>

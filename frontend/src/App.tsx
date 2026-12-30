@@ -464,6 +464,33 @@ const TodoApp: React.FC = () => {
     [clearPendingSave, confirm, notify]
   );
 
+  const handleDeleteCompletedTasks = useCallback(
+    async (completedList: Task[]) => {
+      if (completedList.length === 0) return;
+      const count = completedList.length;
+      const ok = await confirm({
+        title: 'Delete Completed Tasks',
+        message: `Delete ${count} completed task${count === 1 ? '' : 's'}?\n\nThis also removes their subtasks and cannot be undone.`,
+        confirmText: `Delete All (${count})`,
+        isDanger: true,
+      });
+      if (!ok) return;
+      const ids = completedList.map((t) => t.id);
+      const idSet = new Set(ids);
+      ids.forEach((id) => clearPendingSave(id));
+      try {
+        await TodoAPI.deleteTasks(ids);
+        setSnapshot((cur) => (cur ? { ...cur, tasks: cur.tasks.filter((t) => !idSet.has(t.id)) } : cur));
+        setSelectedTaskId((cur) => (cur && idSet.has(cur) ? null : cur));
+        setCalendar((cur) => (cur && cur.taskId && idSet.has(cur.taskId) ? null : cur));
+        notify(`Deleted ${count} completed task${count === 1 ? '' : 's'}`);
+      } catch (e) {
+        notify(`Could not delete completed tasks: ${`${e}`.replace(/^Error:\s*/, '')}`, 'error');
+      }
+    },
+    [clearPendingSave, confirm, notify]
+  );
+
   const handleDuplicateTask = useCallback(
     async (task: Task) => {
       try {
@@ -1117,6 +1144,7 @@ const TodoApp: React.FC = () => {
                   onToggleStar={toggleStar}
                   onToggleGroup={toggleGroup}
                   onPickDate={openDatePicker}
+                  onDeleteCompleted={handleDeleteCompletedTasks}
                   onCreateTask={createTask}
                   onNotify={notify}
                 />
@@ -1158,6 +1186,7 @@ const TodoApp: React.FC = () => {
                       onToggleDone={toggleDone}
                       onToggleStar={toggleStar}
                       onPickDate={openDatePicker}
+                      onDeleteCompleted={handleDeleteCompletedTasks}
                     />
                   )}
                 </div>
@@ -1360,6 +1389,7 @@ const TodoApp: React.FC = () => {
           onToggleStar={toggleStar}
           onToggleGroup={toggleGroup}
           onPickDate={openDatePicker}
+          onDeleteCompleted={handleDeleteCompletedTasks}
           onCreateTask={createTask}
           onNotify={notify}
         />

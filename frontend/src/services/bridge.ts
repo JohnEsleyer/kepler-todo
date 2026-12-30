@@ -25,6 +25,9 @@ export const TodoAPI = {
   deleteTask: async (taskId: string): Promise<void> => {
     await Call.ByName('keplertodo/services.TodoService.DeleteTask', taskId);
   },
+  deleteTasks: async (taskIds: string[]): Promise<void> => {
+    await Call.ByName('keplertodo/services.TodoService.DeleteTasks', taskIds);
+  },
   duplicateTask: async (taskId: string): Promise<Task> =>
     (await Call.ByName('keplertodo/services.TodoService.DuplicateTask', taskId)) as Task,
   addSubtask: async (taskId: string, title: string): Promise<Subtask> =>

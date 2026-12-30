@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CalendarDays,
   CheckCircle2,
@@ -8,9 +8,11 @@ import {
   Layers,
   Pin,
   Plus,
+  Search,
   Settings,
   Star,
   Sun,
+  X,
 } from 'lucide-react';
 import { Project, Task } from '../types/todo';
 import { getColor, getTagColor, isoDateOffset } from '../theme/colors';
@@ -40,6 +42,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onEditProject,
   onPickProjectEmoji,
 }) => {
+  const [projectQuery, setProjectQuery] = useState('');
+
+  const normalizedProjectQuery = projectQuery.trim().toLowerCase();
+  const filteredProjects = useMemo(
+    () =>
+      normalizedProjectQuery
+        ? projects.filter(
+            (p) =>
+              p.name.toLowerCase().includes(normalizedProjectQuery) ||
+              p.description.toLowerCase().includes(normalizedProjectQuery)
+          )
+        : projects,
+    [projects, normalizedProjectQuery]
+  );
+
   if (!isOpen) return null;
 
   const today = isoDateOffset(0);
@@ -60,8 +77,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   tasks.forEach((t) => t.tags.forEach((tag) => { tagCounts[tag] = (tagCounts[tag] || 0) + 1; }));
   const topTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
 
-  const pinnedProjects = projects.filter((p) => p.isPinned);
-  const otherProjects = projects.filter((p) => !p.isPinned);
+  const pinnedProjects = filteredProjects.filter((p) => p.isPinned);
+  const otherProjects = filteredProjects.filter((p) => !p.isPinned);
 
   const handleSelect = (view: string) => {
     onSelectView(view);
@@ -201,18 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Pinned Projects */}
-        {pinnedProjects.length > 0 && (
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              <Pin size={10} />
-              <span>Pinned</span>
-            </div>
-            <div className="space-y-0.5">{pinnedProjects.map(renderProjectRow)}</div>
-          </div>
-        )}
-
-        {/* All Projects */}
+        {/* Projects (with search + pinned group) */}
         <div>
           <div className="mb-1.5 flex items-center justify-between px-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Projects</span>
@@ -225,10 +231,52 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Plus size={13} />
             </button>
           </div>
+
+          {projects.length > 0 && (
+            <div className="relative mb-2 px-0.5">
+              <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input
+                value={projectQuery}
+                onChange={(e) => setProjectQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && projectQuery) {
+                    e.stopPropagation();
+                    setProjectQuery('');
+                  }
+                }}
+                placeholder="Search projects..."
+                aria-label="Search projects"
+                className="w-full rounded-lg border border-slate-800 bg-[#0b0f19] py-1.5 pl-7 pr-6 text-[11.5px] text-slate-200 outline-none transition placeholder:text-slate-500 focus:border-indigo-500/70"
+              />
+              {projectQuery && (
+                <button
+                  type="button"
+                  onClick={() => setProjectQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:text-white"
+                  title="Clear project search"
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+          )}
+
+          {pinnedProjects.length > 0 && (
+            <div className="mb-2.5">
+              <div className="mb-1 flex items-center gap-1.5 px-2 text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
+                <Pin size={9} />
+                <span>Pinned</span>
+              </div>
+              <div className="space-y-0.5">{pinnedProjects.map(renderProjectRow)}</div>
+            </div>
+          )}
+
           <div className="space-y-0.5">
             {otherProjects.map(renderProjectRow)}
             {otherProjects.length === 0 && pinnedProjects.length === 0 && (
-              <p className="px-2 py-2 text-[11px] text-slate-600">No projects yet.</p>
+              <p className="px-2 py-2 text-[11px] text-slate-600">
+                {projects.length === 0 ? 'No projects yet.' : `No projects match “${projectQuery.trim()}”.`}
+              </p>
             )}
           </div>
         </div>

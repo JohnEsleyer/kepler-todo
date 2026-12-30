@@ -554,6 +554,31 @@ func (s *TodoService) DeleteTask(taskID string) error {
 	return err
 }
 
+func (s *TodoService) DeleteTasks(taskIDs []string) error {
+	if len(taskIDs) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	stmt, err := tx.Prepare(`DELETE FROM tasks WHERE id=?`)
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	defer stmt.Close()
+	for _, id := range taskIDs {
+		if _, err := stmt.Exec(id); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *TodoService) DuplicateTask(taskID string) (*Task, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

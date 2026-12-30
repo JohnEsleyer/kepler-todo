@@ -7,6 +7,7 @@ import {
   Flag,
   Inbox,
   Star,
+  Trash2,
 } from 'lucide-react';
 import { Project, Task } from '../types/todo';
 import { formatDueLabel, getColor, getPriorityMeta, getStatusMeta, getTagColor, isoDateOffset, PRIORITY_META, STATUS_META } from '../theme/colors';
@@ -24,6 +25,7 @@ interface TaskListViewProps {
   onToggleDone: (task: Task) => void;
   onToggleStar: (task: Task) => void;
   onPickDate: (task: Task) => void;
+  onDeleteCompleted?: (tasks: Task[]) => void;
 }
 
 export const TaskListView: React.FC<TaskListViewProps> = ({
@@ -38,6 +40,7 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
   onToggleDone,
   onToggleStar,
   onPickDate,
+  onDeleteCompleted,
 }) => {
   const [completedExpanded, setCompletedExpanded] = useState(false);
   const projectMap = new Map(projects.map((p) => [p.id, p]));
@@ -273,7 +276,24 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-32">
+    <div className="pb-32">
+      {isCompletedView && activeTasks.length > 0 && onDeleteCompleted && (
+        <div className="mb-3 flex items-center justify-between gap-2 px-1">
+          <span className="text-[11px] font-medium text-slate-500">
+            {activeTasks.length} completed task{activeTasks.length === 1 ? '' : 's'}
+          </span>
+          <button
+            type="button"
+            onClick={() => onDeleteCompleted(activeTasks)}
+            className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/20 active:scale-95"
+            title="Delete all completed tasks"
+          >
+            <Trash2 size={12} />
+            <span>Delete all</span>
+          </button>
+        </div>
+      )}
+      <div className="space-y-6">
       {groups.map((g) => {
         const gCol = getColor(g.colorId);
         const collapsed = !!collapsedGroups[g.key];
@@ -309,26 +329,39 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
 
       {!isCompletedView && completedTasks.length > 0 && (
         <div>
-          <button
-            type="button"
-            onClick={() => setCompletedExpanded((prev) => !prev)}
-            className="mb-2 flex items-center gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-slate-800/40"
-          >
-            {completedExpanded ? <ChevronDown size={14} className="text-slate-500" /> : <ChevronRight size={14} className="text-slate-500" />}
-            <span
-              className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
-              style={{
-                backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                borderColor: 'rgba(16, 185, 129, 0.35)',
-                color: '#34d399',
-              }}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setCompletedExpanded((prev) => !prev)}
+              className="flex items-center gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-slate-800/40"
             >
-              <span>Completed</span>
-            </span>
-            <span className="rounded-md bg-[#0b0f19] px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-              {completedTasks.length}
-            </span>
-          </button>
+              {completedExpanded ? <ChevronDown size={14} className="text-slate-500" /> : <ChevronRight size={14} className="text-slate-500" />}
+              <span
+                className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+                style={{
+                  backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                  borderColor: 'rgba(16, 185, 129, 0.35)',
+                  color: '#34d399',
+                }}
+              >
+                <span>Completed</span>
+              </span>
+              <span className="rounded-md bg-[#0b0f19] px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+                {completedTasks.length}
+              </span>
+            </button>
+            {onDeleteCompleted && (
+              <button
+                type="button"
+                onClick={() => onDeleteCompleted(completedTasks)}
+                className="flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[10.5px] font-semibold text-rose-300 transition hover:bg-rose-500/20 active:scale-95"
+                title="Delete all completed tasks"
+              >
+                <Trash2 size={11} />
+                <span>Delete all</span>
+              </button>
+            )}
+          </div>
 
           {completedExpanded && (
             <div className="space-y-1.5">
@@ -337,6 +370,7 @@ export const TaskListView: React.FC<TaskListViewProps> = ({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };
